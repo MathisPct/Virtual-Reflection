@@ -1,1 +1,39 @@
+# Virtual Reflection
+
 ![VirtualReflection](https://user-images.githubusercontent.com/57356459/175767568-a9f83914-9f9c-4a56-90e8-2105f2b6a476.jpg)
+
+Puzzle game in a mysterious sci-fi world: direct laser beams using mirrors, remote-control objects from fixed vantage points (workstations, security cameras...), and teleport yourself between those anchors to reach the end of each room.
+
+The game was originally developed in **VR** (OpenXR / XR Interaction Toolkit). It has been **ported to a classic 3D "flat" version** — playable on a standard monitor with mouse + keyboard, no headset required.
+
+## Controls (3D version)
+
+| Action | Input |
+|---|---|
+| Look around from the current vantage point | Hold **middle mouse button** (or **right button** when nothing is selected) and drag |
+| Teleport to an anchor (spawn, cabin, security camera...) | Hover it with the cursor (a reticle appears), **left click** |
+| Select / take control of an object (mirror, robot tower...) | **Left click** on the object |
+| Move the selected object | **ZQSD / WASD** or **arrow keys** (relative to the view) |
+| Rotate the selected object | **A/Q** and **E** keys, or hold **right mouse button** and move the mouse |
+| Release the selected object | **Left click** on empty space or on another object |
+| Open / close the pause menu | **Escape** or **L** |
+| Previous camera / return to spawn | Pause menu buttons |
+
+The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** movement keys line up naturally on both AZERTY and QWERTY keyboards.
+
+## Controls (VR legacy)
+
+The original VR version was playable with Vive/Index style controllers: point at an anchor and press **trigger** to teleport, **hold trigger** on an object to control it, right trackpad to move it, left trackpad to rotate it.
+
+## Team & Project
+
+- Engine: **Unity 2020.3.18f1** (URP 10.6, Input System, TextMeshPro/uGUI)
+- Original VR stack: OpenXR + XR Interaction Toolkit (removed by the 3D port — see git history)
+
+### Scripts
+
+- `Assets/Scripts/Teleportation` — anchors (`TeleportAwareness`), teleport sequencing with fade + history (`TeleportationManager`)
+- `Assets/Scripts/Actors` — `Player` rig, `ControlableInteractable` (objects the player can pilot)
+- `Assets/Scripts/Interaction` — `FlatInteractor` (mouse point & click) and `CameraLook` (free-look)
+- `Assets/Scripts/Interractable` — laser reflection, mirrors, doors, sensors and witnesses
+- `Assets/Editor/Port3D` — the one-shot editor tool used during the VR → 3D port

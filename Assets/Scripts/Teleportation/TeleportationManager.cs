@@ -2,20 +2,27 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.XR.Interaction.Toolkit;
 
 namespace Assets.Scripts.XRExtension
 {
+    /// <summary>
+    /// Sequences player teleportations in the 3D "flat" version:
+    /// fade to black, move the player rig to the destination anchor,
+    /// reset the view, fade back. Keeps the history of visited anchors
+    /// (used by the pause menu to go back to the last camera / the spawn).
+    /// Ported from the VR version: the XR TeleportationProvider and
+    /// XRInteractionManager are replaced by direct transform moves.
+    /// </summary>
     public class TeleportationManager : MonoBehaviour
     {
         /// <summary>
-        /// Object where the player in teleport 
-        /// Is modify when player teleport in object 
+        /// Object where the player in teleport
+        /// Is modify when player teleport in object
         /// </summary>
         [SerializeField] private TeleportAwareness actualObjectPlayerTeleportIn;
 
         /// <summary>
-        /// Last object which received player 
+        /// Last object which received player
         /// </summary>
         [SerializeField] private TeleportAwareness lastObjectPlayerTeleportIn;
 
@@ -27,29 +34,31 @@ namespace Assets.Scripts.XRExtension
 
         [SerializeField] private bool teleportPrevious = false;
 
-        [SerializeField] private XRInteractionManager interactionManager;
-
-        [SerializeField] private TeleportationProvider teleportationProvider;
-
         [SerializeField] private Transition screenFade;
+
+        [Header("Flat rig (auto-found at runtime if not set)")]
+
+        [SerializeField] private Player playerRig;
+
+        [SerializeField] private CameraLook cameraLook;
 
         private AudioSource audioSource;
         private RandomSelectionSound randomTeleportationSounds;
+
+        /// <summary>
+        /// True while a teleportation sequence is running (fade in progress).
+        /// Interactors and object control wait for the sequence to finish.
+        /// </summary>
+        public bool IsTeleporting { get; private set; }
 
         void Awake()
         {
             history = new List<TeleportAwareness>();
             screenFade = FindObjectOfType<Transition>();
-            interactionManager = FindObjectOfType<XRInteractionManager>();
+            playerRig = FindObjectOfType<Player>();
+            cameraLook = FindObjectOfType<CameraLook>();
             audioSource = GetComponentInChildren<AudioSource>();
             randomTeleportationSounds = FindObjectOfType<RandomSelectionSound>();
-
-            //FIND TELEPORTATION PROVIDER
-            var tProvider = FindObjectOfType<TeleportationProvider>();
-            if (tProvider != null)
-            {
-                this.teleportationProvider = tProvider;
-            }
 
             //ADD SPAWN TO HISTORY
             var selection = FindObjectOfType<Spawn>();
@@ -75,7 +84,7 @@ namespace Assets.Scripts.XRExtension
             get
             {
                 TeleportAwareness previous = null;
-                if(history.Count > 1) previous = history[history.Count - 2];
+                if (history.Count > 1) previous = history[history.Count - 2];
                 lastObjectPlayerTeleportIn = previous;
                 return lastObjectPlayerTeleportIn;
             }
@@ -101,7 +110,6 @@ namespace Assets.Scripts.XRExtension
         {
             if (history.Count - 1 > 0)
             {
-                
                 IAwareness oldActual = history[history.Count - 1].GetComponent<IAwareness>();
 
                 //delete actual element where player is
@@ -148,43 +156,68 @@ namespace Assets.Scripts.XRExtension
         /// </summary>
         /// <param name="gameObject">Game object where player is teleport</param>
         public void TeleportToGameObject(Transform destination)
-        {         
-            TeleportRequest teleportRequest = new TeleportRequest();
-            teleportRequest.destinationPosition = destination.position;
-            teleportRequest.destinationRotation = destination.rotation;
-            teleportRequest.matchOrientation = MatchOrientation.TargetUpAndForward;         
-            StartCoroutine(TeleportSequence(teleportRequest));
-        }
-
-        public void TeleportWithRequest(ref TeleportRequest teleportRequest)
         {
-            StartCoroutine(TeleportSequence(teleportRequest));
+            TeleportDestination teleportDestination = new TeleportDestination();
+            teleportDestination.Position = destination.position;
+            teleportDestination.Rotation = destination.rotation;
+            StartCoroutine(TeleportSequence(teleportDestination));
         }
-
 
         /// <summary>
-        /// Disable interation and fade to black (transition).
+        /// Disable interaction and fade to black (transition).
         /// Wait, then do the teleport stuff, fade from black to transparent transition, enable interaction
         /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="action"></param>
-        /// <param name="args"></param>
-        /// <returns></returns>
-        private IEnumerator TeleportSequence(TeleportRequest request)
-
+        private IEnumerator TeleportSequence(TeleportDestination destination)
         {
+            if (IsTeleporting)
+            {
+                yield break;
+            }
+
             //disable interation and fade to black transition
-            audioSource.PlayOneShot(randomTeleportationSounds.RandomTeleportationAudioClip());
-            interactionManager.enabled = false;
-            screenFade.FadeIn();
-            // Wait, then do the teleport stuff, fade from black to transparent transition, enable interaction
-            yield return new WaitForSeconds(screenFade.DurationFadeIn);
+            if (audioSource != null && randomTeleportationSounds != null)
+            {
+                audioSource.PlayOneShot(randomTeleportationSounds.RandomTeleportationAudioClip());
+            }
+            IsTeleporting = true;
+            if (screenFade != null)
+            {
+                screenFade.FadeIn();
+                // Wait, then do the teleport stuff, fade from black to transparent transition, enable interaction
+                yield return new WaitForSeconds(screenFade.DurationFadeIn);
+            }
 
             this.TeleportationBehaviour();
-            //ajout aux teleportations à effectuer
-            this.teleportationProvider.QueueTeleportRequest(request);
-            screenFade.FadeOut();
-            interactionManager.enabled = true;
+
+            // Move the whole rig (root transform) to the destination anchor
+            if (playerRig != null)
+            {
+                playerRig.transform.SetPositionAndRotation(destination.Position, destination.Rotation);
+
+                // Release any selected object before looking around
+                playerRig.DeselectCurrent();
+            }
+
+            // Reset the free-look orientation to face the anchor's forward
+            if (cameraLook != null)
+            {
+                cameraLook.ResetLook();
+            }
+
+            if (screenFade != null)
+            {
+                screenFade.FadeOut();
+            }
+            IsTeleporting = false;
+        }
+
+        /// <summary>
+        /// Destination of a teleportation (flat replacement of XRI's TeleportRequest).
+        /// </summary>
+        public struct TeleportDestination
+        {
+            public Vector3 Position;
+            public Quaternion Rotation;
         }
     }
 }

@@ -1,21 +1,15 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.XR.Interaction.Toolkit;
+﻿using UnityEngine;
 
 namespace Assets.Scripts.XRExtension
 {
     /// <summary>
-    /// Allow player to teleport in transform destination
+    /// Allow player to teleport in transform destination.
+    /// 3D "flat" port of the old BaseTeleportationInteractable: instead of being
+    /// activated by a VR ray interactor, the destination is pointed and clicked
+    /// with the mouse (see FlatInteractor, which drives hover + click).
     /// </summary>
-    public class TeleportAwareness : BaseTeleportationInteractable
+    public class TeleportAwareness : MonoBehaviour
     {
-
         [SerializeField] private TeleportationManager teleportationManager;
 
         /// <summary>
@@ -23,10 +17,17 @@ namespace Assets.Scripts.XRExtension
         /// </summary>
         [SerializeField] private Transform transformOfDestination;
 
+        /// <summary>
+        /// True while the cursor points at this anchor (driven by FlatInteractor).
+        /// </summary>
+        public bool IsHovered { get; private set; }
+
         private void Awake()
         {
-            base.Awake();
-            teleportationManager = FindObjectOfType<TeleportationManager>();
+            if (teleportationManager == null)
+            {
+                teleportationManager = FindObjectOfType<TeleportationManager>();
+            }
         }
 
         public Transform TransformOfDestination { get => transformOfDestination; set => transformOfDestination = value; }
@@ -45,30 +46,45 @@ namespace Assets.Scripts.XRExtension
         /// </summary>
         protected void OnDrawGizmos()
         {
-            Gizmos.color = Color.blue;
-            GizmoHelpers.DrawWireCubeOriented(transformOfDestination.position, transformOfDestination.rotation, 1f);
-
-            GizmoHelpers.DrawAxisArrows(transformOfDestination, 1f);
-        }
-
-
-        protected override bool GenerateTeleportRequest(XRBaseInteractor interactor, RaycastHit raycastHit, ref TeleportRequest teleportRequest)
-        {
             if (transformOfDestination == null)
-                return false;
-            teleportRequest.destinationPosition = transformOfDestination.position;
-            teleportRequest.destinationRotation = transformOfDestination.rotation;
-            TeleportAwareness destination = GetTeleportableFromRay(raycastHit);
-            teleportationManager.AddToHistory(destination);
-            teleportationManager.TeleportWithRequest(ref teleportRequest);
-            return false;
+                return;
+
+            Gizmos.color = Color.blue;
+            Gizmos.DrawWireCube(transformOfDestination.position, Vector3.one);
+            Gizmos.matrix = Matrix4x4.TRS(transformOfDestination.position, transformOfDestination.rotation, Vector3.one);
+            Gizmos.color = Color.red;
+            Gizmos.DrawLine(Vector3.zero, Vector3.right);
+            Gizmos.color = Color.green;
+            Gizmos.DrawLine(Vector3.zero, Vector3.up);
+            Gizmos.color = Color.blue;
+            Gizmos.DrawLine(Vector3.zero, Vector3.forward);
+            Gizmos.matrix = Matrix4x4.identity;
         }
 
-        private TeleportAwareness GetTeleportableFromRay(RaycastHit raycastHit)
+        /// <summary>
+        /// Hover state from the FlatInteractor (reticle is handled there).
+        /// </summary>
+        public void SetHover(bool hovered)
         {
-            var teleportAware = raycastHit.collider.gameObject.GetComponentInParent<TeleportAwareness>();
-            return teleportAware;
+            IsHovered = hovered;
         }
 
+        /// <summary>
+        /// Teleport the player to this anchor's destination
+        /// (was GenerateTeleportRequest with VR ray interactor).
+        /// </summary>
+        public void RequestTeleport()
+        {
+            if (teleportationManager == null)
+            {
+                teleportationManager = FindObjectOfType<TeleportationManager>();
+            }
+
+            if (teleportationManager == null || transformOfDestination == null)
+                return;
+
+            teleportationManager.AddToHistory(this);
+            teleportationManager.TeleportToGameObject(transformOfDestination);
+        }
     }
 }

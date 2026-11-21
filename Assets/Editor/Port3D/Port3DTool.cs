@@ -319,7 +319,7 @@ public static class Port3DTool
         // --- Main Camera
         GameObject camGO = new GameObject("Main Camera");
         camGO.transform.SetParent(root.transform, false);
-        camGO.transform.localPosition = new Vector3(0f, 1f, 0f); // head height like the XRRig floor offset
+        camGO.transform.localPosition = new Vector3(0f, 1.9f, 0f); // human eye height (VR used the real HMD height above the floor)
         camGO.tag = "MainCamera";
 
         Camera cam = camGO.AddComponent<Camera>();

@@ -6,6 +6,27 @@ Puzzle game in a mysterious sci-fi world: direct laser beams using mirrors, remo
 
 The game was originally developed in **VR** (OpenXR / XR Interaction Toolkit). It has been **ported to a classic 3D "flat" version** — playable on a standard monitor with mouse + keyboard, no headset required.
 
+## Launch the game
+
+**From the Unity editor:**
+1. Open the project with **Unity 2020.3.18f1** (the version it was built with)
+2. Open the scene `Assets/Scenes/Menu.unity`
+3. Press **Play**
+
+**Standalone build:**
+1. Menu `File → Build Settings`
+2. The 5 scenes are already registered in order (`Menu`, `Level_1`, `Level_2_d`, `level_3_d`, `GameEnded`)
+3. Platform *PC, Mac & Linux Standalone* → `Windows x86_64` → **Build**
+
+Or from the command line:
+
+```
+"C:\Program Files\Unity\Hub\Editor\2020.3.18f1\Editor\Unity.exe" ^
+  -batchmode -quit -projectPath D:\Projets\Virtual-Reflection ^
+  -buildWindows64Player Builds\VirtualReflection.exe
+```
+
+
 ## Controls (3D version)
 
 | Action | Input |

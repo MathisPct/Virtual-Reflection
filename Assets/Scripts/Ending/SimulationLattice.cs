@@ -1,11 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 /// <summary>
 /// Ending scene: builds the cube cell the player wakes up in from the decor
 /// prefabs of the levels (walls, floor, ceiling), then draws a small grid of
-/// identical cells glued to it (GPU instancing): the simulation the player
+/// identical cells glued to it: the simulation the player
 /// just went through is running for other subjects too.
 /// The prefabs are measured at runtime (renderer bounds), so the cell adapts
 /// to their real dimensions.
@@ -47,24 +46,6 @@ public class SimulationLattice : MonoBehaviour
     [SerializeField] private float flickerRate = 0.12f;
 
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-    private const int MaxInstancesPerBatch = 1023;
-
-    private class Part
-    {
-        public Mesh mesh;
-        public int submesh;
-        public Material material;
-        public Matrix4x4 local;
-        public bool glowing;
-    }
-
-    private class Batch
-    {
-        public Mesh mesh;
-        public int submesh;
-        public Material material;
-        public readonly List<Matrix4x4[]> chunks = new List<Matrix4x4[]>();
-    }
 
     private class GlowGroup
     {
@@ -78,11 +59,10 @@ public class SimulationLattice : MonoBehaviour
 
     private Transform cellRoot;
     private readonly List<Renderer> frontWallRenderers = new List<Renderer>();
-    private readonly List<Batch> batches = new List<Batch>();
     private readonly List<GlowGroup> glowGroups = new List<GlowGroup>();
     private readonly List<Material> runtimeMaterials = new List<Material>();
     private Material playerCellGlow;
-    private bool instancing;
+    private GameObject latticeRoot;
 
     private float halfSize = 2f;
     private float height = 4f;
@@ -114,8 +94,12 @@ public class SimulationLattice : MonoBehaviour
     /// <summary>Number of cells including the player's.</summary>
     public int CellCount => cellCount;
 
-    /// <summary>Draw the other cells (off while the player is enclosed).</summary>
-    public bool LatticeVisible { get; set; }
+    /// <summary>Show the other cells (off while the player is enclosed: their lights would leak through the walls).</summary>
+    public bool LatticeVisible
+    {
+        get => latticeRoot != null && latticeRoot.activeSelf;
+        set { if (latticeRoot != null) latticeRoot.SetActive(value); }
+    }
 
     private void Awake()
     {
@@ -134,28 +118,6 @@ public class SimulationLattice : MonoBehaviour
     private void Update()
     {
         UpdateGlow(Time.deltaTime);
-
-        if (!LatticeVisible) return;
-
-        foreach (Batch batch in batches)
-        {
-            foreach (Matrix4x4[] chunk in batch.chunks)
-            {
-                if (instancing)
-                {
-                    Graphics.DrawMeshInstanced(batch.mesh, batch.submesh, batch.material, chunk, chunk.Length,
-                        null, ShadowCastingMode.Off, false, gameObject.layer);
-                }
-                else
-                {
-                    foreach (Matrix4x4 matrix in chunk)
-                    {
-                        Graphics.DrawMesh(batch.mesh, matrix, batch.material, gameObject.layer, null, batch.submesh,
-                            null, ShadowCastingMode.Off, false);
-                    }
-                }
-            }
-        }
     }
 
     /// <summary>
@@ -270,7 +232,7 @@ public class SimulationLattice : MonoBehaviour
         // Our strips glow like a solved room
         if (glowingMaterial != null)
         {
-            playerCellGlow = CreateRuntimeMaterial(glowingMaterial, "Player Cell", false);
+            playerCellGlow = CreateRuntimeMaterial(glowingMaterial, "Player Cell");
             foreach (Renderer cellRenderer in cellRoot.GetComponentsInChildren<Renderer>())
             {
                 Material[] materials = cellRenderer.sharedMaterials;
@@ -358,53 +320,13 @@ public class SimulationLattice : MonoBehaviour
 
     private void BuildLattice()
     {
-        instancing = SystemInfo.supportsInstancing;
-
-        // Prototype = the player's cell without its front wall (the open side)
-        var parts = new List<Part>();
-        var instancedCopies = new Dictionary<Material, Material>();
-        foreach (MeshRenderer cellRenderer in cellRoot.GetComponentsInChildren<MeshRenderer>())
-        {
-            if (frontWallRenderers.Contains(cellRenderer)) continue;
-            var filter = cellRenderer.GetComponent<MeshFilter>();
-            if (filter == null || filter.sharedMesh == null) continue;
-
-            Mesh mesh = filter.sharedMesh;
-            Matrix4x4 local = cellRoot.worldToLocalMatrix * cellRenderer.transform.localToWorldMatrix;
-
-            Material[] materials = cellRenderer.sharedMaterials;
-            for (int submesh = 0; submesh < mesh.subMeshCount; submesh++)
-            {
-                if (materials.Length == 0) break;
-                Material source = materials[Mathf.Min(submesh, materials.Length - 1)];
-                if (source == null) continue;
-
-                bool glowing = source == playerCellGlow;
-                Material material = null;
-                if (!glowing && !instancedCopies.TryGetValue(source, out material))
-                {
-                    material = CreateRuntimeMaterial(source, "Lattice", true);
-                    instancedCopies[source] = material;
-                }
-
-                parts.Add(new Part
-                {
-                    mesh = mesh,
-                    submesh = submesh,
-                    material = material,
-                    local = local,
-                    glowing = glowing
-                });
-            }
-        }
-
         int groupCount = Mathf.Max(1, flickerGroups);
         int unsolvedGroups = Mathf.RoundToInt(groupCount * unsolvedShare);
         for (int g = 0; g < groupCount; g++)
         {
             glowGroups.Add(new GlowGroup
             {
-                material = glowingMaterial != null ? CreateRuntimeMaterial(glowingMaterial, "Lattice " + g, true) : null,
+                material = glowingMaterial != null ? CreateRuntimeMaterial(glowingMaterial, "Cell " + g) : null,
                 color = g < unsolvedGroups ? unsolvedColor : solvedColor,
                 seed = Random.value * 100f
             });
@@ -425,63 +347,58 @@ public class SimulationLattice : MonoBehaviour
             ((rows - 1) * 0.5f - playerRow) * pitchY + height * 0.5f,
             -halfSize - wallThickness);
 
-        // The lattice never moves: world matrices are computed once
-        cellRoot.localScale = Vector3.one * cellScale;
-        Matrix4x4 rootMatrix = cellRoot.localToWorldMatrix;
+        // Template = copy of the player's cell without its front wall (the open side).
+        // Real objects rather than GPU instancing: instancing shader variants are
+        // stripped from builds when no material asset uses them.
+        GameObject template = Instantiate(cellRoot.gameObject, cellRoot, false);
+        template.name = "Cell";
+        Transform templateFront = template.transform.Find("Wall Front");
+        if (templateFront != null) DestroyImmediate(templateFront.gameObject);
 
-        var lists = new Dictionary<(int part, int group), List<Matrix4x4>>();
+        latticeRoot = new GameObject("Other Cells");
+        latticeRoot.transform.SetParent(cellRoot, false);
+        latticeRoot.SetActive(false);
+
         var random = new System.Random(4271);
         cellCount = 1;
         for (int row = 0; row < rows; row++)
         {
             for (int column = 0; column < columns; column++)
             {
-                if (row == playerRow && column == playerColumn) continue; // the player's cell is real
+                if (row == playerRow && column == playerColumn) continue; // the player's cell
                 cellCount++;
 
-                int group = random.Next(groupCount);
-                var offset = new Vector3((column - playerColumn) * pitchX, (row - playerRow) * pitchY, 0f);
-                Matrix4x4 cellMatrix = rootMatrix * Matrix4x4.Translate(offset);
+                GameObject cell = Instantiate(template, latticeRoot.transform, false);
+                cell.name = "Cell " + column + "x" + row;
+                cell.transform.localPosition = new Vector3((column - playerColumn) * pitchX, (row - playerRow) * pitchY, 0f);
 
-                for (int p = 0; p < parts.Count; p++)
+                Material glow = glowGroups[random.Next(groupCount)].material;
+                if (glow == null || playerCellGlow == null) continue;
+                foreach (Renderer cellRenderer in cell.GetComponentsInChildren<Renderer>())
                 {
-                    Part part = parts[p];
-                    if (part.glowing && glowGroups[group].material == null) continue;
-
-                    var key = (p, part.glowing ? group : -1);
-                    if (!lists.TryGetValue(key, out List<Matrix4x4> list))
+                    Material[] materials = cellRenderer.sharedMaterials;
+                    bool changed = false;
+                    for (int i = 0; i < materials.Length; i++)
                     {
-                        list = new List<Matrix4x4>();
-                        lists[key] = list;
+                        if (materials[i] == playerCellGlow)
+                        {
+                            materials[i] = glow;
+                            changed = true;
+                        }
                     }
-                    list.Add(cellMatrix * part.local);
+                    if (changed) cellRenderer.sharedMaterials = materials;
                 }
             }
         }
 
-        foreach (KeyValuePair<(int part, int group), List<Matrix4x4>> entry in lists)
-        {
-            Part part = parts[entry.Key.part];
-            var batch = new Batch
-            {
-                mesh = part.mesh,
-                submesh = part.submesh,
-                material = part.glowing ? glowGroups[entry.Key.group].material : part.material
-            };
-            List<Matrix4x4> matrices = entry.Value;
-            for (int start = 0; start < matrices.Count; start += MaxInstancesPerBatch)
-            {
-                batch.chunks.Add(matrices.GetRange(start, Mathf.Min(MaxInstancesPerBatch, matrices.Count - start)).ToArray());
-            }
-            batches.Add(batch);
-        }
+        DestroyImmediate(template);
+        cellRoot.localScale = Vector3.one * cellScale;
     }
 
-    private Material CreateRuntimeMaterial(Material source, string suffix, bool enableInstancing)
+    private Material CreateRuntimeMaterial(Material source, string suffix)
     {
         var material = new Material(source);
         material.name = source.name + " (" + suffix + ")";
-        if (enableInstancing) material.enableInstancing = true;
         runtimeMaterials.Add(material);
         return material;
     }

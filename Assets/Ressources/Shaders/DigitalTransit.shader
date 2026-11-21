@@ -7,7 +7,7 @@ Shader "VirtualReflection/DigitalTransit"
 {
     Properties
     {
-        [HDR] _Color ("Glow Color", Color) = (0.1, 1.6, 1.2, 1)
+        [HDR] _Color ("Glow Color", Color) = (1.8, 0.35, 0.05, 1)
         _Intensity ("Intensity", Range(0, 1)) = 0
         _Darken ("Darken Real Surfaces", Range(0, 1)) = 0.85
         _GridScale ("Grid Scale (lines per meter)", Float) = 1.5

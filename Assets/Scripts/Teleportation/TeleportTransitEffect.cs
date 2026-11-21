@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -30,7 +30,7 @@ public class TeleportTransitEffect : MonoBehaviour
     [SerializeField] private bool enablePostProcessing = true;
     [Range(-1f, 0f)] [SerializeField] private float lensDistortion = -0.35f;
     [Range(0f, 1f)] [SerializeField] private float chromaticAberration = 1f;
-    [SerializeField] private Color tint = new Color(0.75f, 1f, 0.95f);
+    [SerializeField] private Color tint = new Color(1f, 0.78f, 0.68f);
 
     private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
     private static readonly int OriginId = Shader.PropertyToID("_Origin");

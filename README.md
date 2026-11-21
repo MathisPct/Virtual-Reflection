@@ -47,7 +47,7 @@ The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** 
 Teleporting no longer fades to black: the player **flies** to the anchor along a slight arc (`TeleportationManager`, duration based on the distance, 0.7–1.6 s). During the flight the world reveals what it really is — a digital construct (`TeleportTransitEffect` on the `FlatRig`):
 
 - every mesh gets the `DigitalTransit` overlay (`Assets/Ressources/Shaders/DigitalTransit.shader`): world-space grid, falling "matrix" glyphs, fresnel rim, real surfaces darkened, revealed by a wave expanding from the departure point;
-- wider field of view, lens distortion, chromatic aberration, cyan tint.
+- wider field of view, lens distortion, chromatic aberration, red-orange tint.
 
 Passing through walls is part of the fiction: the player is data travelling through the simulation. The legacy black fade is still available (`Use Transit Flight` off on the TeleportationManager).
 
@@ -62,6 +62,17 @@ Passing through walls is part of the fiction: the player is data travelling thro
 All parameters are tweakable in the inspector; `Override Tension` lets you preview any level of tension in play mode.
 
 The camera (`CameraLook`) gives the character some subtle weight while avoiding motion sickness: rotation is direct (1:1 with the mouse, no inertia, no roll). Only when the player stays still, a barely perceptible breathing (slightly faster as the tension rises) and a tiny head drift fade in; they fade out as soon as the player rotates. A soft dip without bounce follows each teleport.
+
+## Ending
+
+The `GameEnded` scene (loaded by the exit of level 3) is a short cinematic:
+
+1. the player materializes inside a closed cube built from the level wall, floor and ceiling prefabs, and can look around for a few seconds;
+2. the view turns back to the wall in front, then the camera slowly **pulls back** through the wall behind;
+3. the cube turns out to be one cell of a **grid of 6 × 5 identical cells glued together** (the same simulation, run for other subjects: cyan strips = solved, orange = still stuck), while the fog thins out and lights come up;
+4. captions appear, **left click** (or Space / Enter) returns to the main menu.
+
+`SimulationLattice` (on the `Ending` object) measures the prefabs, builds the player's cell and copies it (without its front wall) for the other cells, kept hidden until the travelling starts. `EndingSequence` drives the timeline (durations, travelling distance, fog, lights, captions are all in the inspector).
 
 ## Controls (VR legacy)
 

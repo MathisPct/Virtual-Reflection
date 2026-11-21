@@ -536,11 +536,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1981630636199449104, guid: 29b927194f1d5a84aae0e9f10d8e5720, type: 3}
       propertyPath: refCurvesControlRatioPoints.Array.data[0].array.Array.data[0].y
-      value: -0.00000006789227
+      value: -0.00000005937272
       objectReference: {fileID: 0}
     - target: {fileID: 1981630636199449104, guid: 29b927194f1d5a84aae0e9f10d8e5720, type: 3}
       propertyPath: refCurvesControlRatioPoints.Array.data[0].array.Array.data[2].y
-      value: -0.00000006789227
+      value: -0.00000005937272
       objectReference: {fileID: 0}
     - target: {fileID: 2070472581683778092, guid: 29b927194f1d5a84aae0e9f10d8e5720, type: 3}
       propertyPath: controlPoints.Array.data[0].x

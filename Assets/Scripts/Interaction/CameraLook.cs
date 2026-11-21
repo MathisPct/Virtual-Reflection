@@ -168,14 +168,24 @@ public class CameraLook : MonoBehaviour
     }
 
     /// <summary>
+    /// Camera position relative to the rig, without breathing / landing offsets.
+    /// </summary>
+    public Vector3 BaseLocalPosition => basePosition;
+
+    /// <summary>
     /// Reset look orientation to the rig's forward (called on each teleport).
     /// </summary>
-    public void ResetLook()
+    /// <param name="landing">Play the soft "settling" dip of the body on arrival</param>
+    public void ResetLook(bool landing = true)
     {
         yaw = 0f;
         pitch = 0f;
 
+        // Applied immediately: the caller may re-orient the rig in the same frame
+        transform.localRotation = Quaternion.identity;
+        transform.localPosition = basePosition;
+
         landingOffset = 0f;
-        landingVelocity = -landingImpulse;
+        landingVelocity = landing ? -landingImpulse : 0f;
     }
 }

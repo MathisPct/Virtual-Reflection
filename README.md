@@ -42,6 +42,15 @@ Or from the command line:
 
 The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** movement keys line up naturally on both AZERTY and QWERTY keyboards.
 
+## Digital transit (teleportation)
+
+Teleporting no longer fades to black: the player **flies** to the anchor along a slight arc (`TeleportationManager`, duration based on the distance, 0.7–1.6 s). During the flight the world reveals what it really is — a digital construct (`TeleportTransitEffect` on the `FlatRig`):
+
+- every mesh gets the `DigitalTransit` overlay (`Assets/Ressources/Shaders/DigitalTransit.shader`): world-space grid, falling "matrix" glyphs, fresnel rim, real surfaces darkened, revealed by a wave expanding from the departure point;
+- wider field of view, lens distortion, chromatic aberration, cyan tint.
+
+Passing through walls is part of the fiction: the player is data travelling through the simulation. The legacy black fade is still available (`Use Transit Flight` off on the TeleportationManager).
+
 ## Backrooms atmosphere
 
 `BackroomsAmbience` (on the `FlatRig`) makes the facility feel alive and watching you. A **tension** level rises with the share of laser sensors currently lit (maximum once the room is unlocked):

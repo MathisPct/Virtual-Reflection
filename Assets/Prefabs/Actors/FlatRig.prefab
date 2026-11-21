@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 8635035511430467747}
   - component: {fileID: 3549953305544442317}
   - component: {fileID: 6120934871203348811}
+  - component: {fileID: 7340012946615203391}
   m_Layer: 0
   m_Name: FlatRig
   m_TagString: Untagged
@@ -61,6 +62,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3886136b03e74ea38e5526f7f6b105e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &7340012946615203391
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1438748150562687791}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c1881b849f5448fbd2be4f1180e63b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  overlayMaterial: {fileID: 2100000, guid: 686deb6be3b74c71bbb8c8bf2db3f555, type: 2}
 --- !u!1 &4487770929568707277
 GameObject:
   m_ObjectHideFlags: 0

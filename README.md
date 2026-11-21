@@ -42,6 +42,16 @@ Or from the command line:
 
 The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** movement keys line up naturally on both AZERTY and QWERTY keyboards.
 
+## Backrooms atmosphere
+
+`BackroomsAmbience` (on the `FlatRig`) makes the facility feel alive and watching you. A **tension** level rises with the share of laser sensors currently lit (maximum once the room is unlocked):
+
+- point/spot lights and emissive tubes flicker like dying fluorescent tubes, more and more often, with occasional full blackouts;
+- procedural electrical hum (cut during blackouts), crackles on each flicker, a heartbeat that speeds up;
+- runtime post-processing volume: sickly fluorescent tint, desaturation, grain, chromatic glitches and a vignette that pulses with the heartbeat.
+
+All parameters are tweakable in the inspector; `Override Tension` lets you preview any level of tension in play mode.
+
 ## Controls (VR legacy)
 
 The original VR version was playable with Vive/Index style controllers: point at an anchor and press **trigger** to teleport, **hold trigger** on an object to control it, right trackpad to move it, left trackpad to rotate it.

@@ -14,13 +14,13 @@ public class ColorizeActivable : MonoBehaviour, IShadable
     public void OnColorize()
     {
 
-        emissiveMat.SetColor("_EmissionColor", activatedColor* intensity);
+        emissiveMat.SetColor("_EmissionColor", activatedColor* intensity * BackroomsAmbience.EmissionFlicker);
         //Debug.Log("OnColorize called");
     }
 
     public void OnDecolorize()
     {
-        emissiveMat.SetColor("_EmissionColor", emissiveColorDefault* intensity);
+        emissiveMat.SetColor("_EmissionColor", emissiveColorDefault* intensity * BackroomsAmbience.EmissionFlicker);
         //Debug.Log("OnDecolorize called");
     }
 

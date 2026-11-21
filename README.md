@@ -52,6 +52,8 @@ The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** 
 
 All parameters are tweakable in the inspector; `Override Tension` lets you preview any level of tension in play mode.
 
+The camera (`CameraLook`) gives the character some subtle weight while avoiding motion sickness: rotation is direct (1:1 with the mouse, no inertia, no roll). Only when the player stays still, a barely perceptible breathing (slightly faster as the tension rises) and a tiny head drift fade in; they fade out as soon as the player rotates. A soft dip without bounce follows each teleport.
+
 ## Controls (VR legacy)
 
 The original VR version was playable with Vive/Index style controllers: point at an anchor and press **trigger** to teleport, **hold trigger** on an object to control it, right trackpad to move it, left trackpad to rotate it.

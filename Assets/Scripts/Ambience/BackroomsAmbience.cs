@@ -20,6 +20,11 @@ public class BackroomsAmbience : MonoBehaviour
     /// </summary>
     public static float EmissionFlicker { get; private set; } = 1f;
 
+    /// <summary>
+    /// Current smoothed tension (0 = calm, 1 = all sensors lit). Read by CameraLook (breathing).
+    /// </summary>
+    public static float Tension { get; private set; }
+
     [Header("Tension (0 = calm, 1 = all sensors lit)")]
     [Tooltip("Tension when no sensor is activated (and in scenes without sensors)")]
     [Range(0f, 1f)] [SerializeField] private float baseTension = 0.15f;
@@ -157,6 +162,7 @@ public class BackroomsAmbience : MonoBehaviour
     private void OnDisable()
     {
         EmissionFlicker = 1f;
+        Tension = 0f;
         foreach (FlickerChannel channel in lightChannels)
         {
             if (channel.light != null)
@@ -249,6 +255,7 @@ public class BackroomsAmbience : MonoBehaviour
         }
 
         currentTension = Mathf.SmoothDamp(currentTension, target, ref tensionVelocity, tensionSmoothTime, Mathf.Infinity, dt);
+        Tension = currentTension;
     }
 
     #endregion

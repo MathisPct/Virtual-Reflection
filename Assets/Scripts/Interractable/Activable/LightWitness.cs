@@ -30,12 +30,12 @@ public abstract class LightWitness : MonoBehaviour, IActivable, IShadable
 
     public void OnColorize()
     {
-        objectToLight.GetComponent<MeshRenderer>().material.SetColor("_EmissionColor", activatedColor * intensity);
+        objectToLight.GetComponent<MeshRenderer>().material.SetColor("_EmissionColor", activatedColor * intensity * BackroomsAmbience.EmissionFlicker);
     }
 
     public void OnDecolorize()
     {
-        objectToLight.GetComponent<MeshRenderer>().material.SetColor("_EmissionColor", turnedOffColor * intensity);
+        objectToLight.GetComponent<MeshRenderer>().material.SetColor("_EmissionColor", turnedOffColor * intensity * BackroomsAmbience.EmissionFlicker);
     }
 
 }

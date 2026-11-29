@@ -1,15 +1,17 @@
 using Assets.Scripts;
 using Assets.Scripts.SelectionManager;
 using Assets.Scripts.TeleportationManager;
-using Assets.Scripts.XRExtension;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.XR.Interaction.Toolkit;
 
-public class ControlableInteractable : XRBaseInteractable, IAwareness, IControlable
+/// <summary>
+/// Object the player can take control of (mirrors, robot tower...).
+/// 3D "flat" port of the old XRBaseInteractable version: selection is now
+/// driven by the FlatInteractor (mouse point & click) instead of VR controllers.
+/// All serialized field names are preserved so existing prefabs keep their data.
+/// </summary>
+public class ControlableInteractable : MonoBehaviour, IAwareness, IControlable
 {
     private float speedMovement = 0.5f;
     private float speedRotation = 25f;
@@ -19,8 +21,6 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
     [SerializeField] private bool isMovable = true;
     [SerializeField] private bool isRotable = true;
 
-    [SerializeField] private XRBaseInteractor leftInteractor;
-    [SerializeField] private XRBaseInteractor rightInteractor;
     [SerializeField] private GameObject rotatingPart;
 
     [SerializeField] private List<GameObject> selectionWitnesses;
@@ -35,11 +35,21 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
     public Vector3 VectorRotation { get => vectorRotation; set => vectorRotation = value; }
 
     /// <summary>
+    /// True while the player points at this object with the cursor.
+    /// </summary>
+    public bool IsHovered { get; private set; }
+
+    /// <summary>
+    /// True while the player has selected this object and can move/rotate it.
+    /// </summary>
+    public bool IsSelected { get; private set; }
+
+    /// <summary>
     /// Robot can move when player move
     /// </summary>
     private bool canMoveWhenPlayerMove = false;
     /// <summary>
-    /// Robot can rotate when player move
+    /// Robot can rotate when player rotate
     /// </summary>
     private bool canRotateWhenPlayerRotate = false;
 
@@ -50,7 +60,10 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
     {
         initialHeigth = this.gameObject.transform.position.y;
         randomSounds = FindObjectOfType<RandomSelectionSound>();
-        audioSource = GetComponentInChildren<AudioSource>();
+        if (audioSource == null)
+        {
+            audioSource = GetComponentInChildren<AudioSource>();
+        }
     }
 
     private void Start()
@@ -60,7 +73,6 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
 
     void Update()
     {
-
         if (canMoveWhenPlayerMove && isMovable)
         {
             Move();
@@ -71,66 +83,50 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
             Rotate();
         }
     }
-    /*
-    protected override void OnHoverEntered(HoverEnterEventArgs args)
+
+    #region Selection API (driven by FlatInteractor)
+
+    /// <summary>
+    /// Take control of this object (was OnSelectEntered with VR controllers).
+    /// </summary>
+    public void Select()
     {
-        base.OnHoverEntered(args);
-        FindPlayer().Controlable = this;
-        MapCorrectInteractor(args.interactor);
+        if (IsSelected)
+        {
+            return;
+        }
+
+        IsSelected = true;
         BehaviourWhenPlayerEnter();
     }
-    */
 
-    protected override void OnSelectEntered(SelectEnterEventArgs args)
+    /// <summary>
+    /// Release control of this object (was OnSelectExited).
+    /// </summary>
+    public void Deselect()
     {
-        base.OnSelectEntered(args);
-        FindPlayer().Controlable = this;
-        MapCorrectInteractor(args.interactor);
-        BehaviourWhenPlayerEnter();
-    }
-
-    /*
-    protected override void OnHoverExited(HoverExitEventArgs args)
-    {
-        base.OnHoverExited(args);
-        UnmapCorrectInterractor(args.interactor);
-
-        //seulement si l'autre interactor que celui là est null
-        if (GetOppositeInteractor(args.interactor) == null)
+        if (!IsSelected)
         {
-            BehaviourWhenPlayerExit();
+            return;
         }
-    }
-    */
 
-    protected override void OnSelectExited(SelectExitEventArgs args)
+        BehaviourWhenPlayerExit();
+        IsSelected = false;
+    }
+
+    /// <summary>
+    /// Hover feedback from the FlatInteractor.
+    /// </summary>
+    public void SetHover(bool hovered)
     {
-        base.OnSelectExited(args);
-        UnmapCorrectInterractor(args.interactor);
-
-        //seulement si l'autre interactor que celui là est null
-        if (GetOppositeInteractor(args.interactor) == null)
-        {
-            BehaviourWhenPlayerExit();
-        }
+        IsHovered = hovered;
     }
 
-    private Player FindPlayer()
-    {
-        Player player = FindObjectOfType<Player>();
-        return player;
-    }
+    #endregion
 
     public void Move()
     {
-        //Previous logic
-        /*
-        float x = VectorMovement.x * speedMovement * Time.deltaTime;
-        float z = VectorMovement.z * speedMovement * Time.deltaTime;
-        this.transform.Translate(x, 0, z, Space.Self);
-        */
-
-        //Camera logic
+        //Camera logic (relative to the main camera, like the VR version)
         float x = VectorMovement.x * speedMovement * Time.deltaTime;
         float z = VectorMovement.z * speedMovement * Time.deltaTime;
 
@@ -159,7 +155,7 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
         canMoveWhenPlayerMove = true;
         canRotateWhenPlayerRotate = true;
         SetSelectionWitnessVisibility(true);
-        audioSource.PlayOneShot(randomSounds.RandomObjectSelectionAudioClip());
+        PlaySelectionSound(randomSounds != null ? randomSounds.RandomObjectSelectionAudioClip() : null);
         OnControl?.Invoke();
     }
 
@@ -172,53 +168,14 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
         canMoveWhenPlayerMove = false;
         canRotateWhenPlayerRotate = false;
         SetSelectionWitnessVisibility(false);
-        audioSource.PlayOneShot(randomSounds.RandomObjectUnselectionAudioClip());
+        PlaySelectionSound(randomSounds != null ? randomSounds.RandomObjectUnselectionAudioClip() : null);
     }
 
-    public string InteractorName(XRBaseInteractor interactorToGuess)
+    private void PlaySelectionSound(AudioClip clip)
     {
-        return interactorToGuess.name;
-    }
-
-    private XRBaseInteractor GetOppositeInteractor(XRBaseInteractor interactor)
-    {
-        XRBaseInteractor oppositeInteractor = null;
-
-        switch (interactor.name)
+        if (audioSource != null && clip != null)
         {
-            case "LeftHand Controller": 
-                oppositeInteractor = rightInteractor;
-                break;
-            case "RightHand Controller":
-                oppositeInteractor = leftInteractor;
-                break;
-        }
-        return oppositeInteractor;
-    }
-
-    private void MapCorrectInteractor(XRBaseInteractor interactorToMap)
-    {
-        switch (interactorToMap.name)
-        {
-            case "LeftHand Controller":
-                leftInteractor = interactorToMap;
-                break;
-            case "RightHand Controller":
-                rightInteractor = interactorToMap;
-                break;
-        }
-    }
-
-    private void UnmapCorrectInterractor(XRBaseInteractor interactorToMap)
-    {
-        switch (interactorToMap.name)
-        {
-            case "LeftHand Controller":
-                leftInteractor = null;
-                break;
-            case "RightHand Controller":
-                rightInteractor = null;
-                break;
+            audioSource.PlayOneShot(clip);
         }
     }
 
@@ -230,6 +187,6 @@ public class ControlableInteractable : XRBaseInteractable, IAwareness, IControla
             {
                 witness.SetActive(isVisible);
             }
-        }     
+        }
     }
 }

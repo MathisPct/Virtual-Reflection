@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#060d12" />
+    <link rel="icon" href="./mark.svg" />
+    <title>Virtual Reflection</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body data-mode="home">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="logo" viewBox="0 0 58 48">
+          <path d="M0 0h10l17 30L39 9H23l-5-9h37L27 47z" fill="currentColor" />
+          <path fill="#ff7049" d="M54 21v19l-15-1z" />
+        </symbol>
+        <symbol id="play" viewBox="0 0 24 24">
+          <path d="M5 3l15 9-15 9z" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="grid" viewBox="0 0 24 24">
+          <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+        </symbol>
+        <symbol id="audio" viewBox="0 0 24 24">
+          <path d="M2 9h4l5-4v14l-5-4H2zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
+        </symbol>
+        <symbol id="mute" viewBox="0 0 24 24">
+          <path d="M2 9h4l5-4v14l-5-4H2zM15 9l6 6m-6 0 6-6" />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16m8-16v16" /></symbol>
+        <symbol id="help" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9 10a3 3 0 1 1 4 2.8L12 14m0 2v1" />
+        </symbol>
+        <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
+        <symbol id="cam" viewBox="0 0 24 24"><path d="M2 6h13v12H2zM15 10l7-3v10l-7-3" /></symbol>
+        <symbol id="back" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></symbol>
+        <symbol id="exit" viewBox="0 0 24 24"><path d="M10 3H4v18h6m-2-9h14m-6-6 6 6-6 6" /></symbol>
+        <symbol id="turn" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 4 7.5M3 5v7h7" /></symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7" /></symbol>
+      </defs>
+    </svg>
+    <canvas id="view" aria-label="Vue en trois dimensions de Virtual Reflection"></canvas>
+    <div id="shade"></div>
+    <header>
+      <div class="brand">
+        <svg><use href="#logo" /></svg>
+      </div>
+      <div id="status">
+        <span id="levelLabel"></span>
+        <div id="sensors"></div>
+      </div>
+      <div class="settings">
+        <button id="sound" aria-label="Son">
+          <svg><use href="#audio" /></svg>
+        </button>
+        <button id="fullscreen" aria-label="Plein écran">
+          <svg><use href="#full" /></svg>
+        </button>
+        <button id="pauseBtn" aria-label="Pause">
+          <svg><use href="#pause" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="menu"></main>
+    <div id="hud">
+      <div id="markers"></div>
+      <div id="hint" role="status"></div>
+      <nav id="nav">
+        <button id="cams">
+          <svg><use href="#cam" /></svg><span></span>
+        </button>
+        <button id="leave" hidden>
+          <svg><use href="#exit" /></svg>Sortir
+        </button>
+      </nav>
+      <div id="panel" hidden>
+        <div class="row">
+          <strong id="selected"></strong
+          ><button id="release" aria-label="Relâcher">
+            <svg><use href="#close" /></svg>
+          </button>
+        </div>
+        <div id="move" class="pad">
+          <button data-key="KeyW" aria-label="Avancer"></button>
+          <button data-key="KeyA" aria-label="Gauche"></button>
+          <button data-key="KeyS" aria-label="Reculer"></button>
+          <button data-key="KeyD" aria-label="Droite"></button>
+        </div>
+        <div id="rotate" class="row">
+          <button data-key="KeyQ" aria-label="Tourner à gauche">
+            <svg><use href="#turn" /></svg>
+          </button>
+          <output id="angle"></output>
+          <button data-key="KeyE" aria-label="Tourner à droite">
+            <svg><use href="#turn" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="ending" hidden></div>
+    <div id="loading">
+      <svg><use href="#logo" /></svg><span>Initialisation</span>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

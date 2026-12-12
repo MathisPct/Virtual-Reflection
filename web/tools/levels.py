@@ -1,0 +1,250 @@
+"""Extract the three Unity scenes to small, browser-ready instance lists.
+Run at the repo root with Python, PyYAML, NumPy and SciPy.
+"""
+
+from pathlib import Path
+import copy, json, re
+from functools import lru_cache
+import numpy as np
+from scipy.spatial.transform import Rotation
+import yaml
+
+assets = Path("Assets")
+paths = {
+    re.search("guid: (\\w+)", p.read_text())[1]: p.with_suffix("")
+    for p in assets.rglob("*.meta")
+    if "guid: " in p.read_text()
+}
+roles = {
+    "Miror_floor_triangle": "mirror",
+    "MovingTower": "tower",
+    "Spawn": "spawn",
+    "Player_cabine": "cabin",
+    "Exit": "exit",
+    "Interruptor": "receiver",
+    "SecurityCamRig": "camera",
+}
+skip = {
+    "SceneControler",
+    "PauseMenu",
+    "Ambience",
+    "FlatRig",
+    "RandomSounds",
+    "TeportationManager",
+}
+meshes = {
+    10202: "box",
+    10206: "cylinder",
+    10207: "sphere",
+    10208: "capsule",
+    10209: "plane",
+    -4521233821620658040: "Wall_Tech_opened",
+    -4828790080061949691: "pipes",
+    -5390393363357737869: "Ceil_Corner",
+    -5641670161452961795: "Ceil_tech",
+    -6343086628222001670: "Floor_Tile",
+    2619086233303812490: "Door",
+    7153037065885832079: "Floor_Corner",
+    9018295561316880979: "Wall_Tech",
+    3969030680396988493: "Pilier_Corner",
+    2617753387108116167: "tige_miroir",
+    8940084664324175646: "Socle_miroir",
+}
+flip = np.diag([1, 1, -1, 1])
+
+
+def transform(obj):
+    m = np.eye(4)
+    m[:3, 3] = list(obj["m_LocalPosition"].values())
+    m[:3, :3] = Rotation.from_quat(
+        list(obj["m_LocalRotation"].values())
+    ).as_matrix() @ np.diag(list(obj["m_LocalScale"].values()))
+    return m
+
+
+def pack(matrix):
+    # Three.Matrix4.set() in row order, omit affine last row
+    vals = (flip @ matrix @ flip)[:3].flatten().round(6)
+    return [int(x) if x.is_integer() else float(x) for x in vals]
+
+
+@lru_cache(None)
+def read(path):
+    docs = {}
+    groups = re.split(
+        r"^--- !u!(\d+) &(-?\d+)(?: stripped)?\n", path.read_text(), flags=re.M
+    )
+    for i in range(1, len(groups), 3):
+        tag, key, source = groups[i : i + 3]
+        if tag in ("1", "4", "23", "33", "108", "114", "1001"):
+            data = next(iter(yaml.load(source, Loader=yaml.CSafeLoader).values()))
+            data["type"] = int(tag)
+            docs[int(key)] = data
+    return docs
+
+
+def changes(instance):
+    return {
+        (mod["target"]["fileID"], mod["propertyPath"]): mod["value"]
+        for mod in instance["m_Modification"]["m_Modifications"]
+    }
+
+
+def apply(docs, mods):
+    for (key, prop), value in mods.items():
+        if key not in docs:
+            continue
+        if prop.startswith(("m_LocalScale.", "m_LocalPosition.", "m_LocalRotation.")):
+            name, axis = prop.split(".")
+            if name in docs[key]:
+                docs[key][name][axis] = float(value)
+        elif prop in ("m_IsActive", "m_Enabled", "m_Name", "isMovable", "isRotable"):
+            docs[key][prop] = value
+
+
+def build(path):
+    level = {"pieces": [], "lights": [], "actors": []}
+    docs = read(path)
+    required = set()
+    for inst in docs.values():
+        if inst["type"] != 1001:
+            continue
+        for mod in inst["m_Modification"]["m_Modifications"]:
+            if mod["propertyPath"].startswith("activableGameObjects.Array.data["):
+                obj = docs.get(mod["objectReference"]["fileID"])
+                if obj:
+                    required.add(obj["m_PrefabInstance"]["fileID"])
+
+    def visit(path, outer, mods, actor=None, instance=0):
+        name = path.stem
+        if name in skip:
+            return
+        if path.suffix == ".fbx":
+            root = -8679921383154817045
+            doc = {
+                root: {
+                    "m_LocalPosition": dict.fromkeys("xyz", 0),
+                    "m_LocalScale": dict.fromkeys("xyz", 1),
+                    "m_LocalRotation": dict(x=0, y=0, z=0, w=1),
+                }
+            }
+            apply(doc, mods)
+            mat = outer @ transform(doc[root])
+            actor["pieces"].append([name, pack(mat)])
+            return
+        local = copy.deepcopy(read(path))
+        apply(local, mods)
+
+        @lru_cache(None)
+        def world(t):
+            if t == 0:
+                return outer
+            obj = local[t]
+            if "m_GameObject" not in obj:
+                inst = local[obj["m_PrefabInstance"]["fileID"]]
+                parent = world(inst["m_Modification"]["m_TransformParent"]["fileID"])
+                root = obj["m_CorrespondingSourceObject"]["fileID"]
+                doc = {
+                    root: {
+                        "m_LocalPosition": dict.fromkeys("xyz", 0),
+                        "m_LocalScale": dict.fromkeys("xyz", 1),
+                        "m_LocalRotation": dict(x=0, y=0, z=0, w=1),
+                    }
+                }
+                apply(doc, changes(inst))
+                return parent @ transform(doc[root]) if parent is not None else None
+            go = local[obj["m_GameObject"]["fileID"]]
+            if not go["m_IsActive"]:
+                return None
+            parent = world(obj["m_Father"]["fileID"])
+            if parent is not None:
+                return parent @ transform(obj)
+
+        if name in roles:
+            t = next(
+                i
+                for i, v in local.items()
+                if v["type"] == 4 and v.get("m_Father", {}).get("fileID") == 0
+            )
+            root = world(t)
+            if root is None:
+                return
+            actor = {"type": roles[name], "matrix": pack(root), "pieces": []}
+            if name == "Miror_floor_triangle":
+                actor["required"] = instance in required
+            level["actors"].append(actor)
+        target = actor or level
+        for key, d in local.items():
+            if d["type"] == 1001:
+                parent = world(d["m_Modification"]["m_TransformParent"]["fileID"])
+                if parent is not None:
+                    nested = changes(d)
+                    # A nested prefab's local file ID is derived by XOR.
+                    for (ident, prop), v in mods.items():
+                        if ident not in local:
+                            nested[((ident ^ key) & 0x7FFFFFFFFFFFFFFF, prop)] = v
+                    visit(
+                        paths[d["m_SourcePrefab"]["guid"]], parent, nested, actor, key
+                    )
+            if d["type"] != 1 or "m_Component" not in d:
+                continue
+            objs = [
+                local[c["component"]["fileID"]]
+                for c in d["m_Component"]
+                if c["component"]["fileID"] in local
+            ]
+            bytype = {o["type"]: o for o in objs}
+            if 4 not in bytype:
+                continue
+            mat = world(d["m_Component"][0]["component"]["fileID"])
+            if mat is None:
+                continue
+            label = d["m_Name"]
+            for comp in objs:
+                if comp["type"] != 114:
+                    continue
+                script = paths.get(comp["m_Script"]["guid"], Path("?")).stem
+                if script == "ControlableInteractable":
+                    actor["movable"] = bool(comp.get("isMovable", True))
+                    actor["rotatable"] = bool(comp.get("isRotable", True))
+                if script == "Laser":
+                    target["laser"] = pack(mat)
+                if script == "LaserSensor" and actor["type"] == "receiver":
+                    actor["sensor"] = pack(mat)
+                if script in ("TeleportAwareness", "ExitTeleportation"):
+                    dest = comp["transformOfDestination"]["fileID"]
+                    actor["dest"] = pack(world(dest) if dest else mat)
+            if 108 in bytype and bytype[108]["m_Enabled"]:
+                l = bytype[108]
+                level["lights"].append(
+                    [
+                        pack(mat),
+                        list(l["m_Color"].values())[:3],
+                        l["m_Intensity"],
+                        l["m_Range"],
+                        l["m_Type"],
+                    ]
+                )
+            if 33 not in bytype or 23 not in bytype or not bytype[23]["m_Enabled"]:
+                continue
+            if re.search("witness|coll?ider|Bounding Box", label, re.I):
+                continue
+            meshid = bytype[33]["m_Mesh"]["fileID"]
+            mesh = meshes.get(meshid, re.sub(" \\(\\d+\\)$", "", label))
+            target["pieces"].append(
+                [mesh, pack(mat), label]
+                if meshid < 20000 and meshid > 0
+                else [mesh, pack(mat)]
+            )
+
+    visit(path, np.eye(4), {})
+    return level
+
+
+if __name__ == "__main__":
+    for i, name in enumerate(["Level_1", "Level_2_d", "level_3_d"], 1):
+        level = build(assets / "Scenes" / (name + ".unity"))
+        print(i, len(level["pieces"]), len(level["lights"]), len(level["actors"]))
+        Path(f"web/public/level{i}.json").write_text(
+            json.dumps(level, separators=(",", ":")) + "\n"
+        )

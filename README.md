@@ -1,5 +1,7 @@
 # Virtual Reflection
 
+**[Browser version · Three.js](web/README.md)** — [controls, setup and screenshots](web/README.md#captures). The Unity project remains in the repository root.
+
 ![VirtualReflection](https://user-images.githubusercontent.com/57356459/175767568-a9f83914-9f9c-4a56-90e8-2105f2b6a476.jpg)
 
 Puzzle game in a mysterious sci-fi world: direct laser beams using mirrors, remote-control objects from fixed vantage points (workstations, security cameras...), and teleport yourself between those anchors to reach the end of each room.

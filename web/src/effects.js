@@ -160,7 +160,7 @@ export function screen(renderer, shared) {
       },
       vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader:
-        `varying vec2 v;uniform sampler2D source,glow;uniform vec2 size;uniform float time,transit,power;` +
+        `varying vec2 v;uniform sampler2D source,glow;uniform vec2 size;uniform float time,transit,power,pulse;` +
         fragmentShader,
     })
   const down = make(`void main(){
@@ -185,7 +185,7 @@ export function screen(renderer, shared) {
         vec2 delta=vec2(cos(a),sin(a))/size;
         b+=texture2D(glow,q+delta*5.).rgb*.06+texture2D(glow,q+delta*15.).rgb*.036;
       }
-      c=(max(c-.007,0.)+b*.83)*(1.12-.98*radius);
+      c=(max(c-.007,0.)+b*.83)*(1.12-(.98+.20*pulse)*radius);
       c*=1.-.035*sin(v.y*size.y*3.1416);
       c+=(noise(gl_FragCoord.xy+fract(time)*147.)-.5)*.016;
       gl_FragColor=vec4(c,1.);

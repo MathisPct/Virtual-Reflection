@@ -103,6 +103,7 @@ export async function makeMaterials() {
     lights: vecs(),
     colors: vecs(),
     power: { value: 1 },
+    pulse: { value: 0 },
     time: { value: 0 },
     fog: { value: 0.017 },
     transit: { value: 0 },

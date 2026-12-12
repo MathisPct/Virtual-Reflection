@@ -64,10 +64,7 @@ function setMode(m) {
   canvas.style.cursor = ''
   $('hint').classList.remove('show')
   document.querySelectorAll('.down').forEach((b) => b.classList.remove('down'))
-  if (m === 'game' || m === 'end') {
-    sound.start()
-    sound.ambiance(m === 'end')
-  } else if (m !== 'home') sound.pause()
+  if (m === 'game' || m === 'end') sound.start()
   dirty = true
 }
 function action(text, fn, symbol = 'play', cls = 'action') {
@@ -105,13 +102,14 @@ function closeRoom() {
   }
   palette.shared.fog.value = 0.017
   palette.shared.power.value = 1
+  palette.shared.pulse.value = 0
   palette.shared.transit.value = 0
   $('markers').replaceChildren()
   hover = null
 }
 function home() {
   setMode('home')
-  sound.pause()
+  sound.enter('home')
   closeRoom()
   room = attachRoom(levels[0], 1, models, palette, callbacks)
   room.physics.tower.rotor.rotation.y = -Math.PI * 0.5
@@ -201,15 +199,14 @@ function escape() {
   else if (mode === 'help') previousMenu()
 }
 function update(result, previous) {
+  sound.ambience.sensors(result.lit.size, room.physics.mirrors.length + 1, result.unlocked)
   lights.forEach((el, i) => el.classList.toggle('lit', result.lit.has(room.physics.required[i])))
   $('leave').hidden = !result.unlocked
   if (result.unlocked && !previous?.unlocked) {
     solved |= 1 << (level - 1)
     save('solved', solved)
-    sound.play('buzzer_loop_1', 0.28)
     hint('Porte ouverte · Rejoins la sortie')
-  } else if (previous && result.lit.size > previous.lit.size)
-    sound.tone(480 + result.lit.size * 90, 0.08, 0.23, 990)
+  }
   if (previous?.unlocked && !result.unlocked) hint('Porte verrouillée', 1.8)
   angleLabel()
   dirty = true
@@ -220,7 +217,7 @@ function angleLabel() {
   const value = -T.MathUtils.radToDeg(a.rotor.rotation.y - a.initialAngle)
   $('angle').textContent = ((Math.round(((value % 360) + 360) * 10) % 3600) / 10).toFixed(1) + '°'
 }
-function selection(a) {
+function selection(a, previous) {
   keys.clear()
   $('panel').hidden = !a
   $('hint').classList.remove('show')
@@ -230,13 +227,15 @@ function selection(a) {
     $('rotate').hidden = !a.rotatable
     angleLabel()
   }
-  sound.select(!!a)
+  if (previous) sound.select(false, previous.type)
+  if (a) sound.select(true, a.type)
   dirty = true
 }
 function next() {
   if (level < 3) play(level + 1)
   else {
     closeRoom()
+    sound.enter('end')
     setMode('end')
     const subject = String(1 + Math.floor(Math.random() * 30)).padStart(4, '0')
     room = makeEnding(models, palette, (ready) => {
@@ -256,8 +255,6 @@ const callbacks = {
   update,
   next,
   calm: () => calm,
-  crackle: () => sound.tone(1800, 0.035, 0.08, 60),
-  hum: (...args) => sound.tick(...args),
   transit: (a) => {
     sound.jump()
     hover = null
@@ -268,6 +265,7 @@ const callbacks = {
 function play(number) {
   closeRoom()
   level = number
+  sound.enter('game')
   setMode('game')
   room = attachRoom(levels[level - 1], level, models, palette, {
     ...callbacks,
@@ -373,7 +371,6 @@ function keyOn(code) {
   if (!code.startsWith('Shift')) {
     elapsedKey = 0
     control(0, true)
-    sound.play('moving_1', 0.08)
   }
 }
 function bind() {
@@ -395,13 +392,15 @@ function bind() {
     sound.enabled = !sound.enabled
     save('sound', sound.enabled)
     soundIcon()
-    if (!sound.enabled) sound.pause()
-    else {
-      sound.start()
-      sound.select(true)
-      if (mode === 'game' || mode === 'end') sound.ambiance(mode === 'end')
-    }
+    if (sound.enabled) sound.start()
+    else sound.suspend()
   }
+  // The Unity rig also runs in the menu. Browsers need a user gesture first.
+  function unlockAudio() {
+    if (sound.ctx?.state !== 'running') sound.start()
+  }
+  window.addEventListener('click', unlockAudio)
+  window.addEventListener('keydown', unlockAudio)
   $('fullscreen').hidden = !document.fullscreenEnabled
   $('fullscreen').onclick = async () => {
     try {
@@ -451,7 +450,10 @@ function bind() {
     pointer = null
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && (mode === 'game' || mode === 'end')) pause()
+    if (document.hidden) {
+      sound.suspend()
+      if (mode === 'game' || mode === 'end') pause()
+    } else if (sound.ctx) sound.start()
     lastTime = performance.now()
   })
   window.addEventListener('resize', resize)
@@ -517,7 +519,13 @@ function frame(now) {
     // On devices opting for reduced motion the view is entirely static
     // between inputs. Let the audio clock and HUD advance without redrawing.
     if (mode === 'game' && calm && !dirty && !moving && !room.doorMoving()) render = false
-    room.tick(dt)
+    const ambience = sound.tick(dt)
+    if (mode === 'game') {
+      // Keep short sputters gentler than a full loss of power.
+      palette.shared.power.value = calm ? 1 : 0.66 * ambience.supply + 0.34 * ambience.power
+      palette.shared.pulse.value = calm ? 0 : ambience.pulse
+    }
+    room.tick(dt, ambience.tension)
     if (calm) palette.shared.transit.value = 0
     if (
       mode === 'game' &&

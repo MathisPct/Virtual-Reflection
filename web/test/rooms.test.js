@@ -37,8 +37,6 @@ function build(i, calm = false, portrait = false) {
     selection() {},
     transit() {},
     calm: () => calm,
-    hum() {},
-    crackle() {},
     update() {},
     next() {
       exits++

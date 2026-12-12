@@ -44,6 +44,16 @@ Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une
 
 La pause permet de reprendre, de changer de caméra, de revenir au départ, de recommencer la salle et de réduire les effets. **Effets réduits** désactive le transit animé, les coupures de lumière et le mouvement de respiration. Le jeu tient compte du réglage système de réduction des animations. Le navigateur conserve les salles réussies et les préférences audio et visuelles.
 
+## Ambiance sonore
+
+Comme dans [BackroomsAmbience.cs](../Assets/Scripts/Ambience/BackroomsAmbience.cs), la tension dépend de tous les capteurs éclairés, y compris les relais. Elle monte et redescend progressivement. Le déverrouillage de la porte fixe sa cible au maximum.
+
+- Dans les salles, la piste stéréo `deep_steampunk_1` tourne en boucle au niveau du prefab Unity. Le bourdonnement à 100 Hz et ses harmoniques suivent l’alimentation des néons. Les grésillements marquent les vacillements, les pannes et le retour du courant.
+- Au-delà de 35 % de tension, deux pulsations graves espacées de 220 ms deviennent audibles. Le rythme s’accélère jusqu’à 115 battements par minute. La musique de fin `mausic_loop` arrive en fondu sur quatre secondes.
+- Le bouton de son coupe toutes les pistes. La pause garde l’ambiance active. Changer d’onglet suspend le son. **Effets réduits** conserve les variations sonores et désactive les variations de lumière et de vignette dans les salles.
+
+Pour écouter la progression, commencer dans la salle 1 puis orienter le laser vers les miroirs. Le casque permet de mieux entendre les graves à 48 et 55 Hz.
+
 ## Captures
 
 | Salle 1 · Émetteur | Salle 2 · Miroirs |
@@ -71,8 +81,9 @@ La pause permet de reprendre, de changer de caméra, de revenir au départ, de r
 - Le calcul des rebonds utilise les intersections horizontales avec les triangles des maillages. Il conserve les limites de 25 rebonds et de 50 unités par segment. Chaque changement de pose recalcule les témoins et la porte. Les collisions de déplacement et de sélection utilisent des volumes simplifiés.
 - La salle 2 comporte deux miroirs obligatoires et deux relais. Dans la salle 3, les trois miroirs sont fixes en translation. Le dernier miroir du trajet démarre décalé de 6° dans le navigateur, car les orientations importées envoient directement le rayon vers le récepteur.
 - Certains angles de caméra sont ajustés pour cadrer une cible. Le bouton de caméra fait défiler les points de vue, notamment quand un repère sort du champ en portrait.
-- Le rendu utilise des instances, une sélection de lumières, des textures WebP, un reflet d’environnement précalculé et des shaders spécifiques au Web. Le tracé du laser reste dynamique. L’ambiance réutilise les sons du jeu et synthétise le bourdonnement et les pulsations.
+- Le rendu utilise des instances, une sélection de lumières, des textures WebP, un reflet d’environnement précalculé et des shaders spécifiques au Web. Le tracé du laser reste dynamique. Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
 - La cinématique recrée le recul de la caméra et la grille de 6 × 5 cellules. Les effets, les matériaux et les animations sont adaptés au navigateur. Le mode casque VR historique est hors du périmètre de la version PC.
+- Les tests de `test/ambience.test.js` vérifient les fréquences, le double battement, la montée et la baisse de tension, les coupures et le mode muet.
 - Les tests de `test/rooms.test.js` chargent le GLB et les trois scènes utilisés par le jeu. Ils vérifient les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
 
 ## Régénérer les données Unity

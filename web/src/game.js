@@ -54,9 +54,7 @@ export function attachRoom(level, number, models, palette, options) {
     pitch = 0,
     elapsed = 0,
     idle = 0,
-    dip = 0,
-    nextGlitch = 5,
-    blackout = 0
+    dip = 0
   let base = raw(spawn.matrix)
   const raycaster = new T.Raycaster()
   const num = { mirror: 0, camera: 0 }
@@ -96,10 +94,12 @@ export function attachRoom(level, number, models, palette, options) {
     spawn.facing.setFromRotationMatrix(new T.Matrix4().lookAt(spawn.destination, target.center, up))
   }
   function select(a) {
+    if (selected === a) return
+    const previous = selected
     if (selected?.focus) selected.focus.visible = false
     selected = a
     if (a) a.focus.visible = true
-    options.selection(a)
+    options.selection(a, previous)
   }
   function teleport(a, remember = true) {
     if (flight || a === current || !a || (a === exit && !room.result.unlocked)) return
@@ -185,12 +185,11 @@ export function attachRoom(level, number, models, palette, options) {
     const previous = room.result
     options.update(room.refresh(), previous)
   }
-  function tick(dt) {
+  function tick(dt, tension = 0.15) {
     elapsed += dt
     idle += dt
     shared.time.value = elapsed
     room.tickDoor(dt)
-    const tension = room.result.lit.size / (mirrors.length + 1)
     if (flight) {
       const f = flight
       f.t = options.calm() ? f.duration : Math.min(f.duration, f.t + dt)
@@ -216,18 +215,6 @@ export function attachRoom(level, number, models, palette, options) {
       look.set(pitch + breath * 0.15, yaw + Math.sin(elapsed * 0.59) * 0.002 * motion, 0)
       camera.quaternion.copy(current.facing).multiply(new T.Quaternion().setFromEuler(look))
     }
-    if (!options.calm()) {
-      nextGlitch -= dt
-      if (nextGlitch <= 0) {
-        nextGlitch = 3 + Math.random() * 9 - 2.7 * tension
-        blackout = Math.random() < 0.25 * tension ? 0.32 : 0.12
-        options.crackle()
-      }
-      blackout = Math.max(0, blackout - dt)
-    }
-    shared.power.value =
-      blackout && !options.calm() ? (blackout > 0.14 ? 0.025 : 0.25 + 0.75 * Math.random()) : 1
-    options.hum(dt, tension, shared.power.value)
     camera.fov = Math.min(88, 63 + Math.max(0, 1 - camera.aspect) * 38) + shared.transit.value * 18
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()

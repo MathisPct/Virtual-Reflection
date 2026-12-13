@@ -1,0 +1,82 @@
+name: Deploy Three.js to GitHub Pages
+
+on:
+  push:
+    branches: [codex/port-3d]
+
+concurrency:
+  group: deploy-web-gh-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: web
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: published
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: dist
+      - name: Publish the build to gh-pages
+        working-directory: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Skip outdated runs, including re-runs of older commits.
+          if [ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "A newer revision exists. Skipping deployment."
+            exit 0
+          fi
+
+          test -s ../dist/index.html
+          rsync -a --delete --exclude=/.git --exclude=/CNAME ../dist/ ./
+          touch .nojekyll
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name "MathisPct"
+            git config user.email "57356459+MathisPct@users.noreply.github.com"
+            git commit -m "Publish the Three.js game from codex/port-3d (${GITHUB_SHA:0:7})"
+            git push origin HEAD:gh-pages
+          fi
+
+          # Pushes made with GITHUB_TOKEN do not reliably trigger a Pages build.
+          builds="repos/$GITHUB_REPOSITORY/pages/builds"
+          latest=$(gh api "$builds/latest" --jq 'select(.status != "errored") | .commit')
+          if [ "$latest" != "$(git rev-parse HEAD)" ]; then
+            gh api --method POST "$builds"
+          fi

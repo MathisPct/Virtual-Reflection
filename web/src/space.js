@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { spectrum } from './workshop.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 export const vec = (...a) => new T.Vector3(...a)
@@ -27,6 +28,7 @@ export function modelLibrary(scene) {
   models.Triangle = models.MirrorTriangle
   for (const [name, geo] of Object.entries({
     box: new T.BoxGeometry(),
+    crystal: new T.CylinderGeometry(0.5, 0.5, 2, 3),
     cylinder: new T.CylinderGeometry(0.5, 0.5, 2, 24),
     plane: new T.PlaneGeometry(10, 10).rotateX(-Math.PI / 2),
     sphere: new T.SphereGeometry(0.5),
@@ -41,6 +43,7 @@ export function buildRoom(level, models, palette) {
   scene.background = new T.Color(0x07121b)
   const { mats, shader, lightRoom, shared } = palette
   lightRoom(level, models)
+  const colors = new Map()
   const batches = new Map(),
     actors = [],
     clusters = []
@@ -50,6 +53,16 @@ export function buildRoom(level, models, palette) {
       for (const { geo, material } of models[name]) {
         let mat = mats[name] || mats[material] || mats.High_tech
         if (level.plan && mats[label]) mat = mats[label]
+        if (level.plan && label?.startsWith('RGB')) {
+          const value = spectrum[Number(label.slice(3))]
+          if (actor?.type === 'receiver') {
+            // The receiver changes colour after its first exposure.
+            actor.band = mat = shader(null, 0, 0, value)
+          } else {
+            if (!colors.has(label)) colors.set(label, shader(null, 0, 0, value))
+            mat = colors.get(label)
+          }
+        }
         if (label === 'THE LIGHT') mat = mats.Glowing
         if (label === 'EmissivePart' || (actor?.type === 'receiver' && material === 'Glowing'))
           mat = actor.indicator
@@ -65,7 +78,7 @@ export function buildRoom(level, models, palette) {
             name === 'Triangle' ||
             name === 'tige_miroir' ||
             label === 'Tube Canon' ||
-            (actor.type === 'mirror' && label)
+            (['mirror', 'prism', 'shuttle'].includes(actor.type) && label)
               ? actor.rotor
               : actor.root
           obj.matrix

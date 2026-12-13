@@ -75,7 +75,7 @@ export function attachRoom(level, number, models, palette, options) {
     dip = 0
   let base = raw(spawn.matrix)
   const raycaster = new T.Raycaster()
-  const num = { mirror: 0, camera: 0 }
+  const num = { mirror: 0, camera: 0, prism: 0, shuttle: 0 }
   for (const a of targets) {
     a.id = a.type in num ? ++num[a.type] : 0
     if (a.center) a.center = a.center.clone()
@@ -92,7 +92,9 @@ export function attachRoom(level, number, models, palette, options) {
     a.initial = a.root.position.clone()
     a.initialAngle = a.rotor.rotation.y
     a.bounds = new T.Box3()
-    if (controls.includes(a)) a.bounds.setFromObject(a.root)
+    if (level.plan && controls.includes(a))
+      a.bounds.setFromCenterAndSize(a.center, vec(2.2, 1.9, 2.2))
+    else if (controls.includes(a)) a.bounds.setFromObject(a.root)
     else a.bounds.setFromCenterAndSize(a.center, vec(1.25, 1.65, 1.25))
   }
   // Keep the Unity positions. Where an anchor would frame an empty wall,
@@ -210,12 +212,18 @@ export function attachRoom(level, number, models, palette, options) {
   function change(dx, dz, angle) {
     if (!selected || flight) return
     const a = selected
+    if (a.stepped || (a.slide && (dx || dz))) {
+      physics.step(a, Math.sign(dx || dz), Math.sign(angle))
+      const previous = room.result
+      options.update(room.refresh(), previous)
+      if (!a.slide || !angle) return
+    }
     let changed = false
     if (angle && a.rotatable) {
       a.rotor.rotation.y -= degToRad(angle)
       changed = true
     }
-    if (a.movable && (dx || dz)) {
+    if (a.movable && !a.slide && (dx || dz)) {
       const f = camera.getWorldDirection(vec())
       f.y = 0
       f.normalize()
@@ -241,14 +249,18 @@ export function attachRoom(level, number, models, palette, options) {
       }
     }
     if (!changed) return
-    a.bounds.setFromObject(a.root)
+    if (!level.plan) a.bounds.setFromObject(a.root)
     const previous = room.result
     options.update(room.refresh(), previous)
   }
-  function tick(dt, tension = 0.15) {
+  function tick(dt, tension = 0.15, elapsedSeconds = dt) {
     elapsed += dt
     idle += dt
     shared.time.value = elapsed
+    if (physics.tick?.(elapsedSeconds)) {
+      const previous = room.result
+      options.update(room.refresh(), previous)
+    }
     room.tickDoor(dt)
     if (flight) {
       const f = flight

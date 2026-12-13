@@ -1,3 +1,5 @@
+import { designWorkshop, modes } from './workshop.js'
+
 // The same integer draws and cell coordinates are used by ComplexPlan.cs.
 // In plan space +x follows the trunk. Each deck has its own side circuit.
 export const cell = 6,
@@ -5,7 +7,9 @@ export const cell = 6,
   beamHeight = 1.8
 export const validSeed = (s) => /^[1-9]\d{0,5}$/.test(String(s))
 
-export function complexPlan(seed) {
+export function complexPlan(seed, difficulty = 1) {
+  if (!Number.isInteger(difficulty) || !modes[difficulty])
+    throw new RangeError('Difficulté inconnue')
   if (!validSeed(seed)) throw new RangeError('Graine attendue entre 1 et 999999')
   let state = Number(seed)
   function draw(n) {
@@ -102,7 +106,41 @@ export function complexPlan(seed) {
     decks.push(deck)
     start = end
   }
-  return { seed: Number(seed), decks, mirrors }
+  for (const deck of decks) {
+    const { split, side, tiles, route } = deck
+    deck.workshop = designWorkshop(draw, deck.floor, difficulty)
+    // An open workshop, a gallery around the prism and a broad mirror hall.
+    // The neck of the shutter stays one tile wide.
+    for (let i = 1; i <= 3; i++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = split + dx,
+          z = -side * i
+        tiles.set(x + ',' + z, { x, z, platform: dx === 0 || i !== 2 })
+      }
+    }
+    const width = Math.sign(route[2][0] - split)
+    for (let i = 1; i <= Math.abs(route[1][1]); i++) {
+      for (const dx of [-1, 1]) {
+        if (dx === 1 && i === 1) continue
+        const x = split + dx,
+          z = side * i
+        if (!tiles.has(x + ',' + z)) tiles.set(x + ',' + z, { x, z, platform: dx === width })
+      }
+    }
+    deck.mirrors[0].lift = true
+    for (let j = 1; j < route.length - 2; j++) {
+      const m = deck.mirrors[j]
+      const offset = sign()
+      if (difficulty === 2 || (j === 1 && (deck.floor || difficulty))) {
+        m.slide = {
+          x: Math.sign(route[j + 2][0] - m.x),
+          z: Math.sign(route[j + 2][1] - m.z),
+          offset,
+        }
+      }
+    }
+  }
+  return { seed: Number(seed), difficulty, decks, mirrors }
 }
 
 // Inner walls are also the optical boundary of the room.

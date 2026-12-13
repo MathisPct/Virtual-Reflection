@@ -46,21 +46,30 @@ Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une
 
 La pause permet de reprendre, de revenir à la caméra précédente ou au départ, de recommencer la salle et de réduire les effets. **Effets réduits** désactive le transit animé, les coupures de lumière et le mouvement de respiration. Le jeu tient compte du réglage système de réduction des animations. Le navigateur conserve les salles réussies et les préférences audio et visuelles.
 
-## Salle 4 · Le complexe
+## Salle 4 · Les ateliers optiques
 
-La sortie de la salle 3 mène au complexe. On peut aussi y accéder par **Niveaux → 4**. Deux étages de passerelles et de plateformes sont reliés par un puits vertical. La disposition des salles, les couloirs, les caméras, les angles et le nombre de miroirs (5 à 7) dépendent de la graine.
+La sortie de la salle 3 mène au complexe. On peut aussi choisir **Niveaux → 4**. Cherche les caméras suspendues à leur anneau lumineux et sélectionne-les dans le décor. Le puits entre les deux étages se traverse en regardant vers le haut.
 
-Repère les caméras suspendues à leur anneau lumineux. Clique ou appuie sur une caméra visible pour t’y téléporter. Les murs et les sas fermés bloquent la vue.
+À chaque étage, un prisme répartit la lumière entre trois sorties. Un rayon traverse l’atelier du chariot, un autre va vers les miroirs et le troisième rejoint directement le mélangeur devant le sas.
 
-1. Suis le faisceau latéral du premier séparateur en cherchant les caméras au-dessus des miroirs. Fais pivoter les miroirs pour éclairer le récepteur du premier sas.
-2. Une fois le sas ouvert, retourne vers le séparateur et regarde à travers le passage. Dans le puits, lève les yeux pour rejoindre l’étage supérieur. Alimente le deuxième sas de la même façon.
-3. Maintiens les deux circuits actifs et dirige le dernier miroir vers le récepteur final. **Sortir** lance la cinématique.
+1. **Levage.** Tourne le prisme pour modifier la couleur du rail. Déplace le chariot avec les flèches gauche et droite, puis pivote-le pour changer de côté. Les barres au-dessus des bornes indiquent leur ordre. La première commande la plateforme dans l’autre aile.
+2. **Étalonnage.** Si le jeu le demande, laisse le moteur allumé et dirige le faisceau latéral vers le récepteur. Les miroirs montés sur de courts rails ont trois positions. Le récepteur mémorise le premier passage. Retourne au chariot.
+3. **Relais et fusion.** Alimente le relais s’il est présent. La dernière borne renvoie la lumière du rail au-dessus de la salle. Sa couleur s’ajoute à celle du rayon direct. Rouge et vert donnent du jaune, vert et bleu du cyan, rouge et bleu du magenta. La bonne combinaison verrouille la plateforme.
+4. **Sas.** Maintiens la fusion et éclaire le récepteur de l’aile des miroirs. Le faisceau traverse le sas. Les deux étages doivent rester alimentés pour atteindre la sortie.
 
-Chaque cercle de la barre d’état correspond à un récepteur. Les losanges qui le précèdent représentent les miroirs de son circuit. Une interruption du laser referme les sas en aval.
+Les carrés de la barre d’état correspondent aux bornes, les losanges aux miroirs et les cercles aux récepteurs. Un témoin allumé indique une étape validée ou un objet alimenté.
 
-**Pause → Graine** permet de saisir un nombre de 1 à 999999, de tirer une nouvelle graine ou de copier le lien de la partie. **Recommencer** rétablit les angles initiaux sans changer la graine. Pour ouvrir directement la graine 42, ajouter `?seed=42` à l’adresse du jeu. La même graine fonctionne dans Unity.
+| Difficulté | Délai entre deux bornes | Étalonnage et relais |
+| --- | --- | --- |
+| Libre | Sans limite | Aucun |
+| Défi · par défaut | 30 s | À l’étage supérieur |
+| Expert | 15 s | Aux deux étages |
 
-Le plan est construit dans [complex.js](src/complex.js) à partir des trajets de solution. [complex-room.js](src/complex-room.js) assemble les modules de la station et [complex-optics.js](src/complex-optics.js) calcule les réflexions et l’état des deux circuits à chaque rotation.
+Le décompte démarre quand tu cesses d’alimenter la dernière borne validée. La pause suspend le chrono. Si la plateforme redescend, réactive le levage. Les réglages des miroirs et l’étalonnage sont conservés.
+
+**Pause → Graine** permet de choisir une difficulté, de saisir un nombre de 1 à 999999 ou de copier le lien de la partie. Le lien `?seed=42&mode=1` ouvre la graine 42 en Défi. Les valeurs 0 et 2 correspondent à Libre et Expert. La même graine avec la même difficulté reproduit le complexe dans Unity. **Recommencer** réinitialise la partie. Après la résolution, **Complexe suivant** conserve la difficulté et enchaîne une autre graine. **Sortir** lance la cinématique.
+
+Le [générateur](src/complex.js) choisit les tracés, les caméras et les mécanismes. Les [fabriques de pièces](src/complex-parts.js) réutilisent les mêmes géométries pour les deux étages. [workshop.js](src/workshop.js) gère les couleurs, la plateforme et la mémoire des bornes, et [complex-optics.js](src/complex-optics.js) relie ces mécanismes aux réflexions et aux portes. Pour parcourir 10 000 graines supplémentaires avec les commandes de visée et de sélection, lance `CHECK_COMPLEX=1 npm test` dans le dossier `web`.
 
 ## Ambiance sonore
 
@@ -79,8 +88,8 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 | ![Émetteur piloté au clavier et à la souris](docs/emetteur.jpg) | ![Miroir et caméra de surveillance dans la deuxième salle](docs/salle-2.jpg) |
 | **Salle 3 · Couloirs** | **Sélection des niveaux** |
 | ![Couloir de la troisième salle](docs/salle-3.jpg) | ![Accès aux salles](docs/niveaux.jpg) |
-| **Salle 4 · Entrée** | **Salle 4 · Puits** |
-| ![Caméra suspendue près du premier séparateur](docs/salle-4.jpg) | ![Vue de la caméra de l’étage supérieur à travers le puits](docs/puits.jpg) |
+| **Salle 4 · Entrée** | **Salle 4 · Atelier du rail** |
+| ![Caméra suspendue près du prisme](docs/salle-4.jpg) | ![Chariot et bornes de couleur dans le hall](docs/atelier.jpg) |
 
 | Téléphone | Téléportation | Tablette |
 | --- | --- | --- |

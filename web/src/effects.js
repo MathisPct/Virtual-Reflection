@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { spectrum } from './workshop.js'
 import { up, matrix } from './space.js'
 
 function halo() {
@@ -26,6 +27,7 @@ export function createBeam(scene) {
   // its near-camera width when a ray travels just past a viewing anchor.
   const rod = new T.PlaneGeometry(0.17, 1, 1, 32)
   const beamMaterial = new T.ShaderMaterial({
+    uniforms: { tint: { value: new T.Color() } },
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -45,14 +47,15 @@ export function createBeam(scene) {
         gl_Position=projectionMatrix*center;
       }`,
     fragmentShader: /* glsl */ `
+      uniform vec3 tint;
       varying float radial,thickness;
       void main(){
         float x=radial/thickness;
         float r=abs(x);
         float w=clamp(.55*fwidth(x),.035,.52);
         float core=(1.-smoothstep(.115-w,.115+w,r))*min(1.,.21/w);
-        vec3 red=vec3(3.1,.033,.007)*exp(-r*5.7);
-        gl_FragColor=vec4(red+vec3(2.6,1.8,1.65)*core,1.);
+        vec3 outer=tint*exp(-r*5.7);
+        gl_FragColor=vec4(outer+vec3(2.6,1.8,1.65)*core,1.);
       }`,
   })
   const beams = []
@@ -63,7 +66,11 @@ export function createBeam(scene) {
     scene.add(beamMesh, hit)
     return { beamMesh, hit }
   }
-  return (points) => {
+  return (points, color) => {
+    if (color) {
+      glow.color.set(spectrum[color]).multiplyScalar(3.2)
+      beamMaterial.uniforms.tint.value.copy(glow.color)
+    } else beamMaterial.uniforms.tint.value.setRGB(3.1, 0.033, 0.007)
     for (const s of beams) s.beamMesh.visible = s.hit.visible = false
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1],
@@ -120,7 +127,7 @@ export function decorate(room, optics, palette) {
       a.root.add(a.focus)
       const shadow = new T.Mesh(shadowGeo, shadowMat)
       shadow.position.y = 0.118 - a.root.position.y
-      if (a.movable) a.root.add(shadow)
+      if (a.movable && !room.level.plan) a.root.add(shadow)
     }
     if (a.type === 'receiver') {
       const ring = new T.Mesh(
@@ -143,7 +150,7 @@ export function decorate(room, optics, palette) {
     const result = optics.update()
     room.result = result
     const paths = result.paths || [result.points]
-    paths.forEach((path, i) => (beams[i] ??= createBeam(scene))(path))
+    paths.forEach((path, i) => (beams[i] ??= createBeam(scene))(path, result.colors?.[i]))
     for (let i = paths.length; i < beams.length; i++) beams[i]([])
     optics.gates?.forEach((a, i) => {
       a.open = result.open[i]
@@ -154,17 +161,48 @@ export function decorate(room, optics, palette) {
         .set(result.lit.has(a) ? 0x23ffe6 : 0xff3009)
         .multiplyScalar(2)
     }
+    optics.circuits?.forEach(({ contacts, shuttle, combiner, deck, relay, machine }, i) => {
+      relay.band.uniforms.emission.value.set(
+        spectrum[machine.state.calibrated ? deck.workshop.target : deck.workshop.exposure],
+      )
+      const signal = result.signals[i]
+      const power = !i || result.open[i - 1]
+      for (const a of contacts)
+        a.indicator.uniforms.emission.value
+          .set(result.lit.has(a) ? 0x63ffe3 : 0x151721)
+          .multiplyScalar(2)
+      shuttle.indicator.uniforms.emission.value
+        .set(spectrum[power ? signal.channel : 0])
+        .multiplyScalar(1.8)
+      combiner.indicator.uniforms.emission.value.set(spectrum[signal.output]).multiplyScalar(2)
+    })
     palette.mats.Glowing.uniforms.emission.value
       .set(result.unlocked ? 0x64ffea : 0x91ffe9)
       .multiplyScalar(result.unlocked ? 3.7 : 2.85)
     // Keep an impact at the endpoint even if a beam loops between mirrors.
     const impacts = result.points.slice(1, -1).slice(0, 4)
     impacts.push(result.points.at(-1))
+    if (result.colors) {
+      impacts.splice(
+        0,
+        impacts.length,
+        ...result.paths
+          .map((path, i) => ({ point: path.at(-1), color: result.colors[i] }))
+          .sort(
+            (a, b) =>
+              a.point.distanceToSquared(room.camera.position) -
+              b.point.distanceToSquared(room.camera.position),
+          ),
+      )
+    }
     for (let i = 0; i < 5; i++) {
-      const p = impacts[i]
+      const p = impacts[i]?.point ?? impacts[i]
       if (p) {
         shared.lights.value[7 + i].set(p.x, p.y, p.z, 1)
-        shared.colors.value[7 + i].set(5, 0.17, 0.024, 1)
+        if (result.colors) {
+          const c = new T.Color(spectrum[impacts[i].color]).multiplyScalar(4)
+          shared.colors.value[7 + i].set(c.r, c.g, c.b, 1)
+        } else shared.colors.value[7 + i].set(5, 0.17, 0.024, 1)
       } else shared.colors.value[7 + i].set(0, 0, 0, 1)
     }
     return result

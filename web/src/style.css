@@ -696,3 +696,87 @@ body[data-mode='end'] header {
     font-size: 11px;
   }
 }
+#signal {
+  font:
+    13px Chakra,
+    sans-serif;
+  text-shadow: 0 1px 5px #000;
+  color: #dbffff;
+}
+#circuit {
+  border-left: 3px solid;
+  padding-left: 6px;
+}
+#status:has(#circuit:not([hidden])) {
+  background: linear-gradient(90deg, #04101ae6 60%, transparent);
+  padding: 8px 18px 8px 9px;
+  margin: -8px -18px -8px -9px;
+  pointer-events: none;
+}
+#sensors i.contact {
+  transform: none;
+  border-width: 2px;
+}
+#sensors:has(.contact) {
+  gap: 6px;
+}
+.pad.linear {
+  display: flex;
+  align-self: end;
+}
+.pad.linear :is(button:first-child, button:nth-child(3)) {
+  display: none;
+}
+#difficulty {
+  font:
+    16px Chakra,
+    sans-serif;
+  color: #fff1d9;
+  background: #201009;
+  padding: 8px;
+  border: 1px solid #ffc07c;
+  margin: 12px auto;
+  display: block;
+}
+@media (max-width: 560px) {
+  #sensors:has(.contact) {
+    gap: 4px;
+  }
+  #sensors:has(.contact) i {
+    width: 8px;
+    height: 8px;
+  }
+  #status:has(#circuit:not([hidden])) {
+    width: calc(100vw - 165px);
+    box-sizing: content-box;
+  }
+  #signal,
+  #circuit {
+    font-size: 12px;
+  }
+  #nav button {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+}
+/* The complex has a taller status display and a second action at the exit. */
+#hud:has(#another:not([hidden])) #hint {
+  display: none;
+}
+body:has(#signal:not([hidden])) #hud:has(#panel:not([hidden])) #hint {
+  top: auto;
+  bottom: calc(var(--foot) + 128px);
+}
+@media (min-width: 660px) and (orientation: landscape) {
+  body:has(#signal:not([hidden])) #hud:has(#panel:not([hidden])) #hint {
+    bottom: var(--foot);
+    left: var(--edge);
+    transform: none;
+    max-width: min(400px, calc(100vw - 2 * var(--edge) - 350px));
+  }
+}
+@media (max-width: 659px) and (orientation: landscape) {
+  #hud:has(#panel:not([hidden])) #nav {
+    bottom: calc(var(--foot) + 116px);
+  }
+}

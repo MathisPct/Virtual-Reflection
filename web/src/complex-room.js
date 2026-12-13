@@ -2,19 +2,11 @@ import { Matrix4, Box3 } from 'three'
 import { vec, up } from './space.js'
 import { cell, rise, beamHeight, complexPlan, perimeter } from './complex.js'
 
-const pack = (m) => m.transpose().toArray().slice(0, 12)
-const pose = (p, scale, yaw = 0) =>
-  pack(new Matrix4().makeRotationY(yaw).scale(scale).setPosition(p))
+import { pack, pose, box, cylinder, panel, rail, workshopParts } from './complex-parts.js'
 const look = (p, target) => pack(new Matrix4().lookAt(p, target, up).setPosition(p))
-const box = (p, w, h, d, label, yaw) => ['box', pose(p, vec(w, h, d), yaw), label]
-const cylinder = (p, diameter, height, label) => [
-  'cylinder',
-  pose(p, vec(diameter, height / 2, diameter)),
-  label,
-]
 
-export function generateComplex(seed, models) {
-  const plan = complexPlan(seed)
+export function generateComplex(seed, models, difficulty = 1) {
+  const plan = complexPlan(seed, difficulty)
   const pieces = [],
     actors = [],
     lights = []
@@ -66,6 +58,7 @@ export function generateComplex(seed, models) {
   }
   for (const deck of plan.decks) {
     const { floor, start, split, side, end, tiles } = deck
+    const begin = actors.length
     const base = floor * rise
     const at = (x, h, z) => vec(x, base + h, z)
     const axis = (x, z = 0) => at(x * cell, beamHeight, z * cell)
@@ -73,11 +66,22 @@ export function generateComplex(seed, models) {
       const x = t.x * cell,
         z = t.z * cell
       const lift = floor ? start : end
+      const liftTile = t.x === deck.mirrors[0].x && t.z === deck.mirrors[0].z
       const shaft = t.z === 0 && (t.x === lift || t.x === lift - 1)
       const alongX = tiles.has(t.x + 1 + ',' + t.z) && tiles.has(t.x - 1 + ',' + t.z)
       const yaw = alongX ? 0 : Math.PI / 2
       if (!(floor && shaft)) {
-        pieces.push(fit('Floor_Tile', at(x, t.platform ? -0.12 : -1.87, z), 6, 0.24, 6, 0, true))
+        pieces.push(
+          fit(
+            'Floor_Tile',
+            at(x, liftTile ? -2.27 : t.platform ? -0.12 : -1.87, z),
+            6,
+            0.24,
+            6,
+            0,
+            true,
+          ),
+        )
         if (!t.platform) {
           pieces.push(fit('Floor_Tile', at(x, -0.12, z), 6, 0.24, 2.7, yaw, true))
           for (const sign of [-1, 1]) {
@@ -142,25 +146,22 @@ export function generateComplex(seed, models) {
       pedestal(origin.x, 0)
       pieces.push(
         box(origin, 1.35, 1.4, 1.3, 'High_tech'),
-        box(origin.clone().add(vec(0.69, 0, 0)), 0.08, 0.38, 0.38, 'Glowing'),
+        box(origin.clone().add(vec(0.69, 0, 0)), 0.08, 0.38, 0.38, 'RGB7'),
       )
       view('spawn', at(origin.x - 1.95, 3.32, -side * 1.95), fork, base + 6)
     } else {
       view('camera', at(start * cell - 3.6, 3.45, 0.8), axis(start), base + 6)
     }
-    // A diagonal pane in a copper frame distinguishes the fixed splitters.
     pedestal(fork.x, 0)
-    const tilt = (-side * Math.PI) / 4
-    pieces.push(box(fork, 2.05, 1.85, 0.055, 'Glass', tilt))
-    for (const s of [-1, 1]) {
-      pieces.push(
-        box(at(fork.x, beamHeight + s * 0.92, 0), 2.2, 0.12, 0.16, 'Copper', tilt),
-        box(at(fork.x, beamHeight + s * 0.83, 0), 2.1, 0.04, 0.08, 'Glowing', tilt),
-        box(at(fork.x + 0.76 * s, beamHeight, 0.76 * s * side), 0.12, 1.94, 0.16, 'Copper', tilt),
-      )
-    }
+    workshopParts(deck, fork, pieces, actors)
     lamp(at(fork.x - 1.4, 4.6, -2 * side), fork, true)
     view('camera', at(fork.x - 1.8, 3.45, -side * 1.35), at(fork.x, 1.65, side * 2), base + 6)
+    const hub = actors.at(-1)
+    hub.role = 'hub'
+    view('camera', at(fork.x - 7.35, 4.55, -side * 9), at(fork.x, 1.5, -side * 11), base + 6)
+    actors.at(-1).role = 'gallery'
+    view('camera', at(fork.x + 1.85, 4.24, -side * 19.7), at(fork.x, 1.65, -side * 14), base + 6)
+    actors.at(-1).role = 'rail'
     function door(x, type) {
       const p = at(x, 2, 0)
       for (const s of [-1, 1]) {
@@ -182,26 +183,15 @@ export function generateComplex(seed, models) {
     door((split + 1) * cell, 'gate')
     for (const m of deck.mirrors) {
       const p = axis(m.x, m.z)
-      pedestal(p.x, p.z)
-      const parts = [box(p, 2.1, 1.58, 0.075, 'Wall')]
-      for (const s of [-1, 1]) {
-        parts.push(
-          box(p.clone().add(vec(0, s * 0.83, 0)), 2.22, 0.105, 0.17, 'EmissivePart'),
-          box(p.clone().add(vec(s * 1.08, 0, 0)), 0.09, 1.72, 0.17, 'Copper'),
-        )
-      }
-      actors.push({
-        type: 'mirror',
-        floor,
-        center: p,
-        angle: m.angle,
-        matrix: pose(p, vec(1, 1, 1)),
-        pieces: parts,
-        movable: false,
-        rotatable: true,
-        required: true,
-      })
-      view('camera', at(m.eyeX, m.eyeY, m.eyeZ), p, base + 6)
+      if (m.slide) {
+        const axis = vec(m.slide.x, 0, m.slide.z)
+        actors.push(rail(floor, p.clone().add(vec(0, -1.67, 0)), axis, 5))
+        p.addScaledVector(axis, m.slide.offset * 1.65)
+      } else if (m.lift) {
+        p.y -= 2
+      } else pedestal(p.x, p.z)
+      actors.push(panel(floor, p, { angle: m.angle, lift: m.lift, slide: m.slide }))
+      view('camera', at(m.eyeX, m.eyeY, m.eyeZ), axis(m.x, m.z), base + 6)
     }
     function receiver(path) {
       const p = axis(...path.at(-1)),
@@ -234,6 +224,13 @@ export function generateComplex(seed, models) {
           ['sphere', pose(p, vec(0.52, 0.52, 0.52)), 'EmissivePart'],
         ],
       })
+      const color =
+        path === deck.route
+          ? deck.workshop.exposure || deck.workshop.target
+          : deck.workshop.contacts.at(-1).color
+      actors
+        .at(-1)
+        .pieces.push(box(p.clone().addScaledVector(up, 1.33), 1.54, 0.18, 1.54, 'RGB' + color))
       lamp(at(p.x, 4.4, p.z).addScaledVector(dir, -2), p, true)
     }
     receiver(deck.route)
@@ -256,6 +253,7 @@ export function generateComplex(seed, models) {
       pieces.push(box(at(end * cell - 8, 7.65, -1.2), 0.23, 0.16, 1.04, 'High_tech'))
       view('camera', at(end * cell - 8, 3.4, -0.8), at(end * cell, 5.5, 0), base + 7.65)
     }
+    for (const actor of actors.slice(begin)) actor.floor = floor
   }
   return {
     plan,

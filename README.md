@@ -44,17 +44,32 @@ Or from the command line:
 
 The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** movement keys line up naturally on both AZERTY and QWERTY keyboards.
 
-## Level 4 · The complex
+## Level 4 · The optical workshop
 
-Enter through the exit of level 3 or select **4** in the level menu. The main beam crosses two decks connected by a vertical shaft. Each fixed splitter also sends a beam along a catwalk. Use all mirrors on that side circuit to illuminate its receiver and raise the shutter on the main line. Both circuits must stay powered while you aim the final mirror. Select **Sortir** to finish.
+Leave level 3 or choose **4** in the level menu. Look for suspended cameras and select one in sight to travel to it. Look up inside the shaft. Pause lets you retrace your steps, return to the entrance or open the instructions.
 
-Look around for the security cameras hanging from the ceiling. Click or tap a camera in sight to travel to it. Once a shutter opens, look back towards the splitter and find the next camera through the opening. Look up inside the shaft. The pause menu lets you return to your previous viewpoint or the entrance.
+Each deck has two wings around a rotating RGB prism. In the rail bay, move the carriage with the left and right arrows. Rotate it to aim at either bank. Rotate the prism to change the colour sent down the rail. Use **A/Q** and **E** or right drag for rotation, and Shift for fine mirror adjustments.
 
-- **Unity PC** — Click a mirror, then rotate with A/Q and E or right drag. Hold Shift to fine-tune. Escape opens the seed field and restart controls. The scene builds at runtime. Set **Initial Seed** on the main camera to replay a particular layout in the editor, or leave 0 for random generation.
-- **Web** — The pause menu's **Graine** button opens seed entry and link sharing. A URL ending in `?seed=42` opens that layout directly.
-- **Seeds** — Enter the same integer from 1 through 999999 on either platform to reproduce the layout, starting angles and camera placements. Restart keeps the current seed. A new seed changes the route and the number of mirrors (5–7).
+1. Match the first socket to power a lift in the mirror wing. The bars above each socket show its place in the sequence.
+2. When **Étalonnage** appears, keep the lift powered and align the mirrors across the hall. Some mirrors slide along a short rail. The receiver remembers the first exposure, even after a timeout.
+3. Return to the carriage. Feed the intermediate relay if present. The last socket routes light back over the workshop. Combine the rail colour and the direct beam to latch the lift. Red and green make yellow, green and blue make cyan, red and blue make magenta.
+4. Keep the final mix powered and light the side receiver to open the shutter. Both decks must remain powered for the last mirror. Choose **Complexe suivant** to continue with a new seed at the same difficulty or **Sortir** to play the ending.
 
-The generators in [ComplexPlan.cs](Assets/Scripts/Complex/ComplexPlan.cs) and [complex.js](web/src/complex.js) use identical xorshift32 draws. Keep the draw order synchronized. **Tools → Virtual Reflection → Check level 4** in Unity exercises 10,000 seeds without loading the scene. The web tests use the same reference seed and also check the sight lines between cameras, gate animations and exit.
+| Mode | Time between sockets | Calibration |
+| --- | --- | --- |
+| Libre | Unlimited | None |
+| Défi (default) | 30 seconds | Upper deck |
+| Expert | 15 seconds | Both decks |
+
+The timer only runs after leaving a correct socket. Pause stops the clock. If the lift drops, power the first socket again. Mirror angles and rail positions are retained.
+
+### Seeds and implementation
+
+Use **Pause → Graine** on the web or the Unity pause menu to launch a seed from 1 to 999999 at a chosen difficulty. A URL ending in `?seed=42&mode=1` starts Défi. Modes 0 and 2 select Libre and Expert. **Recommencer** keeps the current seed and mode. In the Unity editor, **Initial Seed** on the main camera sets the first layout, or 0 selects a random seed.
+
+The [Unity prefabs](Assets/Prefabs/Complex) hold the meshes, colliders and indicator bindings. [WorkshopPart.cs](Assets/Scripts/Complex/WorkshopPart.cs) controls the visible parts. The [Three.js factories](web/src/complex-parts.js) build the same modules with shared geometry and materials. [Workshop.cs](Assets/Scripts/Complex/Workshop.cs) and [workshop.js](web/src/workshop.js) own colour routing, contact order, lift motion, memory and timing. Keep the xorshift32 draw order in [ComplexPlan.cs](Assets/Scripts/Complex/ComplexPlan.cs) and [complex.js](web/src/complex.js) synchronized.
+
+**Tools → Virtual Reflection → Check level 4** exercises 10,000 seeds without loading the scene. In `web/`, run `npm test` for the regular suite or `CHECK_COMPLEX=1 npm test` to navigate 10,000 additional layouts using the projected camera targets.
 
 ## Digital transit (teleportation)
 

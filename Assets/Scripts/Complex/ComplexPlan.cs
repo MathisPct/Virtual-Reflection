@@ -10,14 +10,17 @@ namespace VirtualReflection
     {
         public const int Cell = 6, Rise = 8;
         public const float BeamHeight = 1.8f;
-        public readonly int Seed;
+        public readonly int Seed, Difficulty;
+        public int NextSeed => (Seed-1+7919)%999999+1;
         public readonly List<Deck> Decks = new List<Deck>();
         public readonly List<Panel> Mirrors = new List<Panel>();
         private uint state;
 
         public sealed class Panel
         {
-            public Vector2 Tile, Eye;
+            public Vector2 Tile, Eye, Slide;
+            public bool Lift;
+            public int Offset;
             public float EyeHeight;
             public int Floor, Angle, Solution;
         }
@@ -25,6 +28,7 @@ namespace VirtualReflection
         public sealed class Deck
         {
             public int Floor, Start, Split, End, Side;
+            public Workshop.Layout Station;
             public readonly List<Vector2> Route = new List<Vector2>();
             public readonly List<Vector2> Finish = new List<Vector2>();
             public readonly Dictionary<Vector2, bool> Tiles = new Dictionary<Vector2, bool>();
@@ -63,9 +67,11 @@ namespace VirtualReflection
         private int Sign() => Draw(2) == 1 ? 1 : -1;
         private static Vector2 Sign(Vector2 v) => new Vector2(Math.Sign(v.X), Math.Sign(v.Y));
 
-        public ComplexPlan(int seed)
+        public ComplexPlan(int seed, int difficulty = 1)
         {
             if (seed < 1 || seed > 999999) throw new ArgumentOutOfRangeException(nameof(seed));
+            if (difficulty < 0 || difficulty > 2) throw new ArgumentOutOfRangeException(nameof(difficulty));
+            Difficulty = difficulty;
             Seed = seed;
             state = (uint)seed;
             int start = -Draw(3);
@@ -97,6 +103,34 @@ namespace VirtualReflection
                 AddPanels(deck, deck.Finish);
                 Decks.Add(deck);
                 start = end;
+            }
+            // Draw the machinery after the existing layouts, matching complex.js.
+            foreach (var deck in Decks)
+            {
+                deck.Station = new Workshop.Layout(Draw, deck.Floor, difficulty);
+                for (int i = 1; i <= 3; i++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        deck.Tiles[new Vector2(deck.Split+dx, -deck.Side*i)] = dx == 0 || i != 2;
+                var route = deck.Route;
+                int width = Math.Sign(route[2].X-deck.Split);
+                for (int i = 1; i <= Math.Abs(route[1].Y); i++)
+                    for (int dx = -1; dx <= 1; dx += 2)
+                    {
+                        if (dx == 1 && i == 1) continue;
+                        var pos = new Vector2(deck.Split+dx, deck.Side*i);
+                        if (!deck.Tiles.ContainsKey(pos)) deck.Tiles[pos] = dx == width;
+                    }
+                Mirrors[deck.Mirrors[0]].Lift = true;
+                for (int j = 1; j < route.Count-2; j++)
+                {
+                    var m = Mirrors[deck.Mirrors[j]];
+                    int offset = Sign();
+                    if (difficulty == 2 || (j == 1 && (deck.Floor > 0 || difficulty > 0)))
+                    {
+                        m.Slide = Sign(route[j+2]-m.Tile);
+                        m.Offset = offset;
+                    }
+                }
             }
         }
 

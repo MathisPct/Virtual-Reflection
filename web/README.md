@@ -68,7 +68,7 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 | --- | --- | --- |
 | ![Émetteur avec les commandes tactiles](docs/telephone.jpg) | ![Transit numérique entre deux caméras](docs/transit.jpg) | ![Miroir sélectionné dans WebKit](docs/tablette.jpg) |
 
-[Entrée de la salle 3 sur tablette dans WebKit](docs/tablette-salle-3.jpg)
+[Rebond du laser sur un miroir de la salle 2](docs/rebond.jpg) · [Entrée de la salle 3 sur tablette dans WebKit](docs/tablette-salle-3.jpg)
 
 <details>
 <summary>Voir la fin du jeu</summary>
@@ -84,7 +84,7 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 - Le calcul des rebonds utilise les intersections horizontales avec les triangles des maillages. Il conserve les limites de 25 rebonds et de 50 unités par segment. Chaque changement de pose recalcule les témoins et la porte. Les collisions de déplacement et de sélection utilisent des volumes simplifiés.
 - La salle 2 comporte deux miroirs obligatoires et deux relais. Dans la salle 3, les trois miroirs sont fixes en translation. Le dernier miroir du trajet démarre décalé de 6° dans le navigateur, car les orientations importées envoient directement le rayon vers le récepteur.
 - Certains angles de caméra sont ajustés pour cadrer une cible. Le bouton de caméra fait défiler les points de vue, notamment quand un repère sort du champ en portrait.
-- Le rendu utilise des instances, une sélection de lumières, des textures WebP, un reflet d’environnement précalculé et des shaders spécifiques au Web. Le tracé du laser reste dynamique. Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
+- Le rendu utilise des instances, une sélection de lumières, des textures WebP et des shaders spécifiques au Web. Les faces des miroirs reprennent le matériau `Wall` du prefab Unity. Elles ne reproduisent pas le décor. Le laser rebondit selon la normale de la face touchée. Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
 - La cinématique recrée le recul de la caméra et la grille de 6 × 5 cellules. Les effets, les matériaux et les animations sont adaptés au navigateur. Le mode casque VR historique est hors du périmètre de la version PC.
 - Les tests de `test/ambience.test.js` vérifient les fréquences, le double battement, la montée et la baisse de tension, les coupures et le mode muet.
 - Les tests de `test/rooms.test.js` chargent le GLB, le menu et les trois salles du jeu. Ils vérifient le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
@@ -98,4 +98,4 @@ python web/tools/levels.py
 blender -b --python web/tools/meshes.py
 ```
 
-Ces scripts ciblent les scènes et les identifiants de meshes de ce projet. Les six textures WebP proviennent des cartes de couleur et de normales T_10, T_20 et T_47 de `Assets/Ressources/Materials/Textures/ImportedTextures`. Les polices et les MP3 sont extraits de `Assets/fonts` et `Assets/Ressources/Sound`. Les six faces du reflet dans `public/probe/` sont des captures du rendu web. Le répertoire `public/ui/` contient les fichiers `bouton3.png` et `boutoncarre2.png` d’origine et les conversions WebP des fonds `fond5.png` et `fond7.png`.
+Ces scripts ciblent les scènes et les identifiants de meshes de ce projet. Les six textures WebP proviennent des cartes de couleur et de normales T_10, T_20 et T_47 de `Assets/Ressources/Materials/Textures/ImportedTextures`. Les polices et les MP3 sont extraits de `Assets/fonts` et `Assets/Ressources/Sound`. Le répertoire `public/ui/` contient les fichiers `bouton3.png` et `boutoncarre2.png` d’origine et les conversions WebP des fonds `fond5.png` et `fond7.png`.

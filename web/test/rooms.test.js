@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { MeshBasicMaterial, Vector3, Vector4, Color, Texture } from 'three'
+import { MeshBasicMaterial, Vector3, Vector4, Color, Texture, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelLibrary, vec } from '../src/space.js'
+import { makeMaterials } from '../src/materials.js'
 import { makeMenu } from '../src/menu.js'
 import { attachRoom } from '../src/game.js'
 import { cast, trace } from '../src/optics.js'
@@ -19,7 +20,7 @@ function makePalette() {
     Object.assign(new MeshBasicMaterial(), { uniforms: { emission: { value: new Color() } } })
   const vectors = () => ({ value: Array.from({ length: 8 }, () => new Vector4()) })
   return {
-    mats: { High_tech: shader(), Glowing: shader(), 'Material.001': shader() },
+    mats: { High_tech: shader(), Glowing: shader(), Wall: shader() },
     shader,
     lightRoom() {},
     shared: {
@@ -33,9 +34,8 @@ function makePalette() {
     },
   }
 }
-function build(i, calm = false, portrait = false) {
+function build(i, calm = false, portrait = false, palette = makePalette()) {
   const level = JSON.parse(data('level' + i + '.json'))
-  const palette = makePalette()
   let exits = 0
   const room = attachRoom(level, i, models, palette, {
     portrait,
@@ -52,6 +52,33 @@ function build(i, calm = false, portrait = false) {
   assert.equal(room.result.unlocked, false)
   return room
 }
+test('Mirror faces use the Unity wall finish in every room', async (t) => {
+  t.mock.method(TextureLoader.prototype, 'loadAsync', async () => new Texture())
+  const palette = await makeMaterials()
+  for (const i of [1, 2, 3]) {
+    const room = build(i, false, false, palette)
+    for (const { prism } of room.physics.mirrors) {
+      assert.equal(prism.material, palette.mats.Wall)
+      assert.ok(!Object.values(prism.material.uniforms).some(({ value }) => value?.isCubeTexture))
+    }
+  }
+})
+
+test('A 45-degree mirror redirects the laser to the receiver and a wall stops it', () => {
+  const mirror = { type: 'mirror' },
+    receiver = { type: 'receiver' }
+  const face = [vec(1, 0, -1), vec(3, 0, 1)]
+  const target = [vec(1, 0, 3), vec(3, 0, 3), receiver]
+  const ray = trace(vec(), vec(1, 0, 0), [[...face, mirror], target])
+  assert.equal(ray.points.length, 3)
+  assert.ok(ray.points[1].distanceTo(vec(2, 0, 0)) < 1e-6)
+  assert.ok(ray.points[2].distanceTo(vec(2, 0, 3)) < 1e-6)
+  assert.deepEqual([...ray.lit], [mirror, receiver])
+  const blocked = trace(vec(), vec(1, 0, 0), [face, target])
+  assert.equal(blocked.points.length, 2)
+  assert.equal(blocked.lit.size, 0)
+})
+
 test('Closest obstruction, bounded range and two parallel reflectors', () => {
   const walls = [1, -1].map((x) => [vec(x, 0, -1), vec(x, 0, 1), { type: 'mirror' }])
   assert.equal(trace(vec(), vec(1, 0, 0), walls).points.length, 27)

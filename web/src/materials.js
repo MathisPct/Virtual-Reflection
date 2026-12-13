@@ -20,7 +20,6 @@ const fragment = /* glsl */ `
 varying vec3 wp,norm;
 varying vec2 tex;
 uniform sampler2D albedo,bump;
-uniform samplerCube probe;
 uniform vec3 tint,emission,departure;
 uniform float metal,power,transit,time,fog;
 uniform vec4 lights[8],colors[8];
@@ -60,12 +59,6 @@ void main(){
     spec+=light*(pow(shine,34.)*.22+pow(shine,118.)*1.35)*lit;
   }
   vec3 color=power*(base*diff+spec*(.2+.65*metal))+emission*power;
-  #ifdef MIRROR
-    vec3 r=reflect(-eye,n);
-    vec3 env=textureCube(probe,vec3(-r.x,r.yz)).rgb;
-    float glint=pow(.5+.5*sin(r.x*9.+r.y*8.),12.);
-    color=env*vec3(.64,.85,1.3)+(.1+fres)*vec3(.26,.65,.95)+spec*.13+vec3(.05,.13,.22)*glint;
-  #endif
   color=mix(color,vec3(.01,.026,.037),1.-exp(-dist*fog));
   if(transit>.001){
     vec3 w=wp*2.;
@@ -139,14 +132,7 @@ export async function makeMaterials() {
       opacity: 0.13,
       depthWrite: false,
     }),
-    'Material.001': shader(null, 0x63acbe, 1, 0x295470),
   }
-  const probe = await new T.CubeTextureLoader()
-    .setPath('./probe/')
-    .loadAsync(['px.jpg', 'nx.jpg', 'py.jpg', 'ny.jpg', 'pz.jpg', 'nz.jpg'])
-  probe.colorSpace = T.SRGBColorSpace
-  mats['Material.001'].defines.MIRROR = 1
-  mats['Material.001'].uniforms.probe = { value: probe }
   function lightRoom(level) {
     const lamps = level.lights
       .filter((l) => l[4] === 2)

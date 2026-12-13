@@ -91,7 +91,9 @@ export function decorate(room, optics, palette) {
     if (a.prism) {
       const outline = new T.LineSegments(new T.EdgesGeometry(a.prism.geometry, 25), edge)
       a.prism.add(outline)
-      a.prism.material = palette.mats['Material.001']
+      // The Unity prefab overrides the FBX face with Wall.mat. Laser bounces
+      // depend only on the prism geometry in optics.js.
+      a.prism.material = palette.mats.Wall
     }
     if (a.movable !== undefined) {
       a.focus = new T.Mesh(focusGeometry, selection)

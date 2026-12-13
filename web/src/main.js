@@ -350,10 +350,7 @@ function bind() {
   $('pauseBtn').onclick = pause
   $('release').onclick = () => room.select(null)
   $('leave').onclick = () => room.teleport(room.exit)
-  $('cams').onclick = () => {
-    const order = [room.spawn, ...room.anchors.filter((a) => a !== room.spawn)]
-    room.teleport(order[(order.indexOf(room.active) + 1) % order.length])
-  }
+  $('cams').onclick = () => room.nextView()
   $('cams').title = 'Point de vue suivant'
   $('cams').setAttribute('aria-label', 'Point de vue suivant')
   function soundIcon() {

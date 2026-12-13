@@ -51,6 +51,7 @@ meshes = {
     2617753387108116167: "tige_miroir",
     8940084664324175646: "Socle_miroir",
 }
+FBX_ROOT = -8679921383154817045
 flip = np.diag([1, 1, -1, 1])
 
 
@@ -103,6 +104,16 @@ def apply(docs, mods):
             docs[key][prop] = value
 
 
+def instance_transform(root, mods):
+    obj = {
+        "m_LocalPosition": dict.fromkeys("xyz", 0),
+        "m_LocalScale": dict.fromkeys("xyz", 1),
+        "m_LocalRotation": dict(x=0, y=0, z=0, w=1),
+    }
+    apply({root: obj}, mods)
+    return transform(obj)
+
+
 def build(path):
     level = {"pieces": [], "lights": [], "actors": []}
     docs = read(path)
@@ -128,20 +139,29 @@ def build(path):
         if name in skip:
             return
         if path.suffix == ".fbx":
-            root = -8679921383154817045
-            doc = {
-                root: {
-                    "m_LocalPosition": dict.fromkeys("xyz", 0),
-                    "m_LocalScale": dict.fromkeys("xyz", 1),
-                    "m_LocalRotation": dict(x=0, y=0, z=0, w=1),
-                }
-            }
-            apply(doc, mods)
-            mat = outer @ transform(doc[root])
+            mat = outer @ instance_transform(FBX_ROOT, mods)
             actor["pieces"].append([name, pack(mat)])
             return
         local = copy.deepcopy(read(path))
         apply(local, mods)
+
+        @lru_cache(None)
+        def nested_changes(key):
+            nested = changes(local[key])
+            for (ident, prop), value in mods.items():
+                ref = local.get(ident)
+                if ref is None:
+                    # A nested prefab's local file ID is derived by XOR.
+                    nested[(ident ^ key) & 0x7FFFFFFFFFFFFFFF, prop] = value
+                elif (
+                    prop.startswith("m_LocalRotation.")
+                    and ref.get("m_PrefabInstance", {}).get("fileID") == key
+                    and ref["m_CorrespondingSourceObject"]["fileID"] == FBX_ROOT
+                ):
+                    # The mirror face is a stripped Transform. Its rotation lives
+                    # on the signed FBX root, shared by the prism and indicator.
+                    nested[FBX_ROOT, prop] = value
+            return nested
 
         @lru_cache(None)
         def world(t):
@@ -149,18 +169,13 @@ def build(path):
                 return outer
             obj = local[t]
             if "m_GameObject" not in obj:
-                inst = local[obj["m_PrefabInstance"]["fileID"]]
+                key = obj["m_PrefabInstance"]["fileID"]
+                inst = local[key]
                 parent = world(inst["m_Modification"]["m_TransformParent"]["fileID"])
+                if parent is None:
+                    return None
                 root = obj["m_CorrespondingSourceObject"]["fileID"]
-                doc = {
-                    root: {
-                        "m_LocalPosition": dict.fromkeys("xyz", 0),
-                        "m_LocalScale": dict.fromkeys("xyz", 1),
-                        "m_LocalRotation": dict(x=0, y=0, z=0, w=1),
-                    }
-                }
-                apply(doc, changes(inst))
-                return parent @ transform(doc[root]) if parent is not None else None
+                return parent @ instance_transform(root, nested_changes(key))
             go = local[obj["m_GameObject"]["fileID"]]
             if not go["m_IsActive"]:
                 return None
@@ -186,13 +201,12 @@ def build(path):
             if d["type"] == 1001:
                 parent = world(d["m_Modification"]["m_TransformParent"]["fileID"])
                 if parent is not None:
-                    nested = changes(d)
-                    # A nested prefab's local file ID is derived by XOR.
-                    for (ident, prop), v in mods.items():
-                        if ident not in local:
-                            nested[((ident ^ key) & 0x7FFFFFFFFFFFFFFF, prop)] = v
                     visit(
-                        paths[d["m_SourcePrefab"]["guid"]], parent, nested, actor, key
+                        paths[d["m_SourcePrefab"]["guid"]],
+                        parent,
+                        nested_changes(key),
+                        actor,
+                        key,
                     )
             if d["type"] != 1 or "m_Component" not in d:
                 continue

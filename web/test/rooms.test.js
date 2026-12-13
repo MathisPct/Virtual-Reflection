@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { MeshBasicMaterial, Vector3, Vector4, Color, Texture, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { modelLibrary, vec } from '../src/space.js'
+import { forward, modelLibrary, vec } from '../src/space.js'
 import { fixtureGrid } from '../src/lighting.js'
 import { makeMaterials } from '../src/materials.js'
 import { makeMenu } from '../src/menu.js'
@@ -29,7 +29,7 @@ function makePalette() {
       time: {},
       fog: {},
       power: {},
-      transit: {},
+      transit: { value: 0 },
       lights: vectors(),
       colors: vectors(),
     },
@@ -185,16 +185,100 @@ test('Room 2: four reflections and two mandatory mirrors', () => {
   assert.equal(r.result.lit.size, 5)
   assert.equal(r.result.unlocked, true)
 })
-test('Room 3: rotation only, six-degree correction and exit', () => {
+test('Room 3: the three Unity mirror rotations must be solved in the beam path', () => {
   const r = build(3)
-  const m = r.physics.mirrors[0]
-  r.select(m)
-  r.change(1, 1, 6)
-  assert.ok(m.root.position.equals(m.initial))
+  const [last, middle, first] = r.physics.mirrors
+  const { receiver } = r.physics
+  assert.deepEqual([...r.result.lit], [first])
+  r.select(last)
+  r.change(0, 0, 6)
+  assert.equal(r.result.unlocked, false)
+  r.change(0, 0, -6)
+  // Undo the local Z rotations saved in level_3_d.unity to the nearest
+  // keyboard step. The last mirror hangs upside down.
+  for (const [mirror, angle, hits] of [
+    [first, -45.4, [first, middle]],
+    [middle, -30.2, [first, middle, last]],
+    [last, 36.8, [first, middle, last, receiver]],
+  ]) {
+    assert.equal(r.result.unlocked, false)
+    r.select(mirror)
+    r.change(1, 1, angle)
+    assert.ok(mirror.root.position.equals(mirror.initial))
+    assert.deepEqual([...r.result.lit], hits)
+  }
+  assert.equal(r.result.unlocked, true)
+  r.change(0, 0, 2)
+  assert.equal(r.result.unlocked, false)
+  r.change(0, 0, -2)
   assert.equal(r.result.unlocked, true)
   r.teleport(r.exit)
   r.tick(2)
   assert.equal(r.exits(), 1)
+})
+test('Room 3: flights, free look and backtracking keep the horizon level', () => {
+  const r = build(3)
+  const upright = () => {
+    const right = vec(1, 0, 0).applyQuaternion(r.camera.quaternion)
+    assert.ok(Math.abs(right.y) < 1e-6)
+    assert.ok(vec(0, 1, 0).applyQuaternion(r.camera.quaternion).y > 0)
+  }
+  for (const id of [3, 7, 5, 1, 6, 4, 2, 8, 0]) {
+    r.rotateView(Math.PI / 2, id % 2 ? 2 : -2)
+    r.tick(0.01)
+    upright()
+    r.nextView()
+    assert.equal(r.active.id, id)
+    for (let i = 0; i < 17 && r.travelling; i++) {
+      r.tick(0.1)
+      upright()
+    }
+    assert.equal(r.travelling, false)
+    const dir = r.camera.getWorldDirection(vec())
+    assert.ok(Math.abs(dir.y) < 0.18)
+    if (id === 8) assert.ok(dir.dot(forward(r.active.dest)) > 0.999)
+    r.tick(0.01)
+    assert.ok(dir.distanceTo(r.camera.getWorldDirection(vec())) < 1e-6)
+  }
+  r.previous()
+  r.tick(2)
+  assert.equal(r.active.id, 8)
+  upright()
+})
+test('Room 3: follow the camera markers to the source and frame both return mirrors', () => {
+  try {
+    for (const [w, h] of [[1280, 720], [393, 852]]) {
+      globalThis.innerWidth = w
+      globalThis.innerHeight = h
+      const r = build(3, true, w < h)
+      r.camera.aspect = w / h
+      r.tick(0)
+      const pick = (target) => {
+        const p = r.project(target)
+        assert.ok(p, target.type + target.id)
+        assert.equal(r.pick(p.x, p.y), target)
+      }
+      for (const id of [3, 7, 5, 1, 6]) {
+        const camera = r.anchors.find((a) => a.id === id)
+        pick(camera)
+        r.clicked(camera)
+        r.tick(0.01)
+      }
+      const [last, middle, first] = r.physics.mirrors
+      pick(first)
+      r.nextView()
+      r.tick(0.01)
+      const second = r.anchors.find((a) => a.id === 2)
+      pick(second)
+      r.clicked(second)
+      r.tick(0.01)
+      pick(middle)
+      pick(last)
+    }
+  } finally {
+    delete globalThis.innerWidth
+    delete globalThis.innerHeight
+  }
 })
 test('Reduced effects: teleport without flight, same destination', () => {
   const r = build(1, true)

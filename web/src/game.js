@@ -3,32 +3,44 @@ import { buildRoom, position, forward, matrix, up, vec } from './space.js'
 import { createOptics } from './optics.js'
 import { decorate } from './effects.js'
 
-const { clamp, degToRad, smootherstep } = T.MathUtils
+const { clamp, degToRad, lerp, smootherstep } = T.MathUtils
 const raw = (m) => position(m).addScaledVector(up, 1.9)
 const point = new T.Vector3(),
-  localRay = new T.Ray()
-const facing = (m) =>
-  new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(vec(), forward(m), up))
+  localCast = new T.Raycaster()
+const facing = (direction) =>
+  new T.Euler().setFromRotationMatrix(new T.Matrix4().lookAt(vec(), direction, up), 'YXZ')
 
 // Use the opaque shell for sight lines. Thin decorative trim and glass should
 // not steal taps, and this avoids testing hundreds of thousands of triangles.
 function blockers(level, models) {
   const blocks = []
+  // The diagonal corner pillars leave an opening into the emitter corridor.
+  // Share one local-space mesh test across all instances after the box test.
+  const solid = new T.MeshBasicMaterial({ side: T.DoubleSide })
+  const pillar = models.Pilier_Corner.map(({ geo }) => new T.Mesh(geo, solid))
   for (const [name, m] of level.pieces) {
     if (!['Wall_Tech', 'box', 'Floor_Tile', 'Ceil_tech', 'Pilier_Corner'].includes(name)) continue
     const geo = models[name][0].geo
     if (!geo.boundingBox) geo.computeBoundingBox()
-    blocks.push({ inverse: matrix(m).invert(), box: geo.boundingBox })
+    blocks.push({
+      inverse: matrix(m).invert(),
+      box: geo.boundingBox,
+      detail: name === 'Pilier_Corner' ? pillar : null,
+    })
   }
   return blocks
 }
-function lineBlocked(blocks, from, to) {
-  for (const { inverse, box } of blocks) {
+function lineBlocked(blocks, from, to, sight = false) {
+  const localRay = localCast.ray
+  for (const { inverse, box, detail } of blocks) {
     localRay.origin.copy(from).applyMatrix4(inverse)
     localRay.direction.copy(to).applyMatrix4(inverse).sub(localRay.origin)
     const d = localRay.direction.length()
     localRay.direction.normalize()
-    if (localRay.intersectBox(box, point) && point.distanceTo(localRay.origin) < d * 0.982) return true
+    localCast.far = d * 0.982
+    if (!localRay.intersectBox(box, point) || point.distanceTo(localRay.origin) >= localCast.far)
+      continue
+    if (!sight || !detail || localCast.intersectObjects(detail, false).length) return true
   }
   return false
 }
@@ -36,9 +48,6 @@ export function attachRoom(level, number, models, palette, options) {
   const room = buildRoom(level, models, palette)
   const { scene, camera, actors, shared } = room
   const physics = createOptics(level, models, actors)
-  const { mirrors } = physics
-  // The saved third scene otherwise sends the beam straight to the exit.
-  if (number === 3) mirrors[0].rotor.rotation.y = degToRad(6)
   decorate(room, physics, palette)
   const anchors = actors.filter((a) => ['camera', 'spawn', 'cabin'].includes(a.type))
   const spawn = anchors.find((a) => a.type === 'spawn'),
@@ -50,15 +59,12 @@ export function attachRoom(level, number, models, palette, options) {
   let current = spawn,
     selected = null,
     flight = null,
-    yaw = 0,
-    pitch = 0,
     elapsed = 0,
     idle = 0,
     dip = 0
   let base = raw(spawn.matrix)
   const raycaster = new T.Raycaster()
   const num = { mirror: 0, camera: 0 }
-  const look = new T.Euler(0, 0, 0, 'YXZ')
   for (const a of targets) {
     a.id = a.type in num ? ++num[a.type] : 0
     if (a.type === 'camera') {
@@ -70,7 +76,7 @@ export function attachRoom(level, number, models, palette, options) {
     else if (a.type === 'mirror') a.center = a.rotor.getWorldPosition(vec())
     else a.center = position(a.dest || a.matrix).addScaledVector(up, 0.38)
     a.destination = raw(a.dest || a.matrix)
-    a.facing = facing(a.dest || a.matrix)
+    a.facing = facing(forward(a.dest || a.matrix))
     a.initial = a.root.position.clone()
     a.initialAngle = a.rotor.rotation.y
     a.bounds = new T.Box3()
@@ -82,17 +88,40 @@ export function attachRoom(level, number, models, palette, options) {
   const sightlines = {
     1: { 1: 'camera4', 3: 'tower0', 4: 'mirror1' },
     2: { 1: 'mirror4', 2: 'mirror1', 4: 'mirror3', 5: 'mirror2', 6: 'mirror4' },
-    3: { 2: 'mirror1', 3: 'camera7', 4: 'mirror1', 6: 'mirror3', 8: 'mirror1' },
+    3: {
+      1: 'camera6',
+      2: ['mirror1', 'mirror2'],
+      3: 'camera7',
+      4: 'camera2',
+      5: 'camera1',
+      6: 'mirror3',
+    },
   }
   for (const a of anchors) {
     const focus = sightlines[number][a.id]
-    const b = targets.find((x) => x.type + x.id === focus)
-    if (b) a.facing.setFromRotationMatrix(new T.Matrix4().lookAt(a.destination, b.center, up))
+    if (!focus) continue
+    // Bisect the two sight lines at camera 02 so both mirrors fit on a phone.
+    const direction = vec()
+    for (const id of Array.isArray(focus) ? focus : [focus]) {
+      const b = targets.find((x) => x.type + x.id === id)
+      if (b) direction.add(b.center.clone().sub(a.destination).normalize())
+    }
+    if (direction.lengthSq()) a.facing = facing(direction)
+    if (number === 3) a.facing.x = clamp(a.facing.x, -degToRad(10), degToRad(10))
   }
   if (number === 1 && options.portrait) {
     const target = anchors.find((a) => a.type === 'camera' && a.id === 1)
-    spawn.facing.setFromRotationMatrix(new T.Matrix4().lookAt(spawn.destination, target.center, up))
+    spawn.facing = facing(target.center.clone().sub(spawn.destination))
   }
+  camera.rotation.copy(spawn.facing)
+  let yaw = spawn.facing.y,
+    pitch = spawn.facing.x
+  // Follow the corridors from the entrance to the source, then the return
+  // beam. Unity assigns IDs in serialization order.
+  const views =
+    number === 3
+      ? [0, 3, 7, 5, 1, 6, 4, 2, 8].map((id) => anchors.find((a) => a.id === id))
+      : [spawn, ...anchors.filter((a) => a !== spawn)]
   function select(a) {
     if (selected === a) return
     const previous = selected
@@ -107,10 +136,18 @@ export function attachRoom(level, number, models, palette, options) {
     select(null)
     const start = camera.position.clone(),
       distance = start.distanceTo(a.destination)
+    // Interpolate the shortest turn around world up, independently of pitch.
+    // Slerping between tilted views can bank the horizon during a half-turn.
+    const delta = a.facing.y - camera.rotation.y
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    // Close, opposing cameras (05 to 01) need time for the half-turn.
+    const turnTime = Math.abs(turn) / degToRad(120)
     flight = {
       start,
-      orientation: camera.quaternion.clone(),
-      duration: clamp(distance / 14, 0.7, 1.6),
+      yaw: camera.rotation.y,
+      pitch: camera.rotation.x,
+      turn,
+      duration: clamp(Math.max(distance / 14, turnTime), 0.7, 1.6),
       t: 0,
       height: 0.12 * distance,
     }
@@ -128,7 +165,7 @@ export function attachRoom(level, number, models, palette, options) {
     if (flight || a === current) return null
     const p = screenPosition.copy(a.center).project(camera)
     if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 0.98 || Math.abs(p.y) > 0.96) return null
-    if (lineBlocked(blocks, camera.position, a.center)) return null
+    if (lineBlocked(blocks, camera.position, a.center, true)) return null
     return { x: (0.5 + p.x * 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight }
   }
   function pick(x, y) {
@@ -140,7 +177,7 @@ export function attachRoom(level, number, models, palette, options) {
       const hit = raycaster.ray.intersectBox(a.bounds, point)
       if (!hit) continue
       const distance = point.distanceTo(camera.position)
-      if (distance < nearest && !lineBlocked(blocks, camera.position, point.clone())) {
+      if (distance < nearest && !lineBlocked(blocks, camera.position, point.clone(), true)) {
         nearest = distance
         target = a
       }
@@ -196,13 +233,15 @@ export function attachRoom(level, number, models, palette, options) {
       const t = options.calm() ? 1 : smootherstep(f.t / f.duration, 0, 1)
       camera.position.copy(f.start).lerp(current.destination, t)
       camera.position.y += 2 * f.height * t * (1 - t)
-      camera.quaternion.slerpQuaternions(f.orientation, current.facing, t)
+      camera.rotation.set(lerp(f.pitch, current.facing.x, t), f.yaw + f.turn * t, 0)
       shared.transit.value = Math.sin((Math.PI * f.t) / f.duration)
       if (f.t === f.duration) {
         shared.transit.value = 0
         flight = null
         base = current.destination.clone()
-        yaw = pitch = idle = 0
+        yaw = current.facing.y
+        pitch = current.facing.x
+        idle = 0
         dip = options.calm() ? 0 : 0.045
         if (current === exit) options.next()
       }
@@ -212,8 +251,7 @@ export function attachRoom(level, number, models, palette, options) {
       dip *= Math.exp(-5 * dt)
       camera.position.copy(base)
       camera.position.y += breath - dip
-      look.set(pitch + breath * 0.15, yaw + Math.sin(elapsed * 0.59) * 0.002 * motion, 0)
-      camera.quaternion.copy(current.facing).multiply(new T.Quaternion().setFromEuler(look))
+      camera.rotation.set(pitch + breath * 0.15, yaw + Math.sin(elapsed * 0.59) * 0.002 * motion, 0)
     }
     camera.fov = Math.min(88, 63 + Math.max(0, 1 - camera.aspect) * 38) + shared.transit.value * 18
     camera.updateProjectionMatrix()
@@ -239,8 +277,11 @@ export function attachRoom(level, number, models, palette, options) {
     project,
     pick,
     change,
+    nextView() {
+      teleport(views[(views.indexOf(current) + 1) % views.length])
+    },
     previous() {
-      teleport(history.pop() || spawn, false)
+      if (!flight) teleport(history.pop() || spawn, false)
     },
   })
 }

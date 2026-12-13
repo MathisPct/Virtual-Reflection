@@ -49,6 +49,7 @@ export function buildRoom(level, models, palette) {
       if (label === 'ExitCollider') continue
       for (const { geo, material } of models[name]) {
         let mat = mats[name] || mats[material] || mats.High_tech
+        if (level.plan && mats[label]) mat = mats[label]
         if (label === 'THE LIGHT') mat = mats.Glowing
         if (label === 'EmissivePart' || (actor?.type === 'receiver' && material === 'Glowing'))
           mat = actor.indicator
@@ -102,6 +103,7 @@ export function buildRoom(level, models, palette) {
     }
     const base = position(a.matrix),
       pivot = position(a.pieces.find(([n]) => n === 'Triangle')?.[1] || a.matrix)
+    if (a.angle !== undefined) actor.rotor.rotation.y = -T.MathUtils.degToRad(a.angle)
     actor.root.position.copy(base)
     actor.root.userData.offset = base
     actor.rotor.position.subVectors(pivot, base)

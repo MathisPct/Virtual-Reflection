@@ -1,6 +1,6 @@
 # Virtual Reflection · Three.js
 
-Ce portage reprend les trois salles de la version PC de Virtual Reflection. Il fonctionne dans un navigateur récent avec WebGL 2, au clavier et à la souris ou sur écran tactile, en portrait et en paysage.
+Ce portage reprend les trois salles d’origine et ajoute un quatrième niveau procédural commun avec Unity. Il fonctionne dans un navigateur récent avec WebGL 2, au clavier et à la souris ou sur écran tactile, en portrait et en paysage.
 
 ![Écran d’accueil dans Chromium](docs/accueil.jpg)
 
@@ -46,6 +46,20 @@ Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une
 
 La pause permet de reprendre, de changer de caméra, de revenir au départ, de recommencer la salle et de réduire les effets. **Effets réduits** désactive le transit animé, les coupures de lumière et le mouvement de respiration. Le jeu tient compte du réglage système de réduction des animations. Le navigateur conserve les salles réussies et les préférences audio et visuelles.
 
+## Salle 4 · Le complexe
+
+La sortie de la salle 3 mène au complexe. On peut aussi y accéder par **Niveaux → 4**. Deux étages de passerelles et de plateformes sont reliés par un puits vertical. La disposition des salles, les couloirs, les caméras, les angles et le nombre de miroirs (5 à 7) dépendent de la graine.
+
+1. Suis le faisceau latéral du premier séparateur avec le bouton de caméra. Fais pivoter les miroirs pour éclairer le récepteur du premier sas.
+2. Le sas ouvert, le faisceau principal rejoint l’étage supérieur par le puits. Alimente le deuxième sas de la même façon.
+3. Maintiens les deux circuits actifs et dirige le dernier miroir vers le récepteur final. **Sortir** lance la cinématique.
+
+Chaque cercle de la barre d’état correspond à un récepteur. Les losanges qui le précèdent représentent les miroirs de son circuit. Une interruption du laser referme les sas en aval.
+
+**Pause → Graine** permet de saisir un nombre de 1 à 999999, de tirer une nouvelle graine ou de copier le lien de la partie. **Recommencer** rétablit les angles initiaux sans changer la graine. Pour ouvrir directement la graine 42, ajouter `?seed=42` à l’adresse du jeu. La même graine fonctionne dans Unity.
+
+Le plan est construit dans [complex.js](src/complex.js) à partir des trajets de solution. [complex-room.js](src/complex-room.js) assemble les modules de la station et [complex-optics.js](src/complex-optics.js) calcule les réflexions et l’état des deux circuits à chaque rotation.
+
 ## Ambiance sonore
 
 Comme dans [BackroomsAmbience.cs](../Assets/Scripts/Ambience/BackroomsAmbience.cs), la tension dépend de tous les capteurs éclairés, y compris les relais. Elle monte et redescend progressivement. Le déverrouillage de la porte fixe sa cible au maximum.
@@ -62,7 +76,7 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 | --- | --- |
 | ![Émetteur piloté au clavier et à la souris](docs/emetteur.jpg) | ![Miroir et caméra de surveillance dans la deuxième salle](docs/salle-2.jpg) |
 | **Salle 3 · Couloirs** | **Sélection des niveaux** |
-| ![Couloir de la troisième salle](docs/salle-3.jpg) | ![Accès direct aux trois salles](docs/niveaux.jpg) |
+| ![Couloir de la troisième salle](docs/salle-3.jpg) | ![Accès aux salles](docs/niveaux.jpg) |
 
 | Téléphone | Téléportation | Tablette |
 | --- | --- | --- |
@@ -102,7 +116,7 @@ Les deux versions web ont été capturées dans Chromium en 1 152 × 648, depuis
 - Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
 - La cinématique recrée le recul de la caméra et la grille de 6 × 5 cellules. Les effets, les matériaux et les animations sont adaptés au navigateur. Le mode casque VR historique est hors du périmètre de la version PC.
 - Les tests de `test/ambience.test.js` vérifient les fréquences, le double battement, la montée et la baisse de tension, les coupures et le mode muet.
-- Les tests de `test/rooms.test.js` chargent le GLB, le menu et les trois salles du jeu. Ils vérifient la portée et l’orientation des projecteurs, la réinitialisation de la lumière et de la brume entre les salles, le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
+- Les tests de `test/rooms.test.js` chargent le GLB, le menu, les trois salles d’origine et plusieurs graines du complexe. Ils vérifient la portée et l’orientation des projecteurs, la réinitialisation de la lumière et de la brume entre les salles, le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
 
 ## Régénérer les données Unity
 

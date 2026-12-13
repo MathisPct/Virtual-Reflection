@@ -17,7 +17,7 @@ The game was originally developed in **VR** (OpenXR / XR Interaction Toolkit). I
 
 **Standalone build:**
 1. Menu `File → Build Settings`
-2. The 5 scenes are already registered in order (`Menu`, `Level_1`, `Level_2_d`, `level_3_d`, `GameEnded`)
+2. The 6 scenes are registered in order (`Menu`, `Level_1`, `Level_2_d`, `level_3_d`, `Level_4`, `GameEnded`)
 3. Platform *PC, Mac & Linux Standalone* → `Windows x86_64` → **Build**
 
 Or from the command line:
@@ -44,6 +44,16 @@ Or from the command line:
 
 The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** movement keys line up naturally on both AZERTY and QWERTY keyboards.
 
+## Level 4 · The complex
+
+Enter through the exit of level 3 or select **4** in the level menu. The main beam crosses two decks connected by a vertical shaft. Each fixed splitter also sends a beam along a catwalk. Use all mirrors on that side circuit to illuminate its receiver and raise the shutter on the main line. Both circuits must stay powered while you aim the final mirror. Select **Sortir** to finish.
+
+- **Unity PC** — Press Tab or use the camera buttons to follow the beam. Click a mirror, then rotate with A/Q and E or right drag. Hold Shift to fine-tune. Escape opens the seed field and restart controls. The scene builds at runtime. Set **Initial Seed** on the main camera to replay a particular layout in the editor, or leave 0 for random generation.
+- **Web** — The pause menu's **Graine** button opens seed entry and link sharing. A URL ending in `?seed=42` opens that layout directly.
+- **Seeds** — Enter the same integer from 1 through 999999 on either platform to reproduce the layout, starting angles and camera placements. Restart keeps the current seed. A new seed changes the route and the number of mirrors (5–7).
+
+The generators in [ComplexPlan.cs](Assets/Scripts/Complex/ComplexPlan.cs) and [complex.js](web/src/complex.js) use identical xorshift32 draws. Keep the draw order synchronized. **Tools → Virtual Reflection → Check level 4** in Unity exercises 10,000 seeds without loading the scene. The web tests use the same reference seed and also check the camera cycle, gate animations and exit.
+
 ## Digital transit (teleportation)
 
 Teleporting no longer fades to black: the player **flies** to the anchor along a slight arc (`TeleportationManager`, duration based on the distance, 0.7–1.6 s). During the flight the world reveals what it really is — a digital construct (`TeleportTransitEffect` on the `FlatRig`):
@@ -67,7 +77,7 @@ The camera (`CameraLook`) gives the character some subtle weight while avoiding 
 
 ## Ending
 
-The `GameEnded` scene (loaded by the exit of level 3) is a short cinematic:
+The `GameEnded` scene (loaded by the exit of level 4) is a short cinematic:
 
 1. the player materializes inside a closed cube built from the level wall, floor and ceiling prefabs, and can look around for a few seconds;
 2. the view turns back to the wall in front, then the camera slowly **pulls back** through the wall behind;

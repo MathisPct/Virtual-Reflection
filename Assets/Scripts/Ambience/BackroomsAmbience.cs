@@ -145,8 +145,11 @@ public class BackroomsAmbience : MonoBehaviour
     private ColorAdjustments colorAdjustments;
     private float glitchSpike;
 
+    private VirtualReflection.ComplexLevel complex;
+
     private void Start()
     {
+        complex = GetComponent<VirtualReflection.ComplexLevel>();
         currentTension = baseTension;
         emissionChannel = new FlickerChannel { instability = 1f, seed = Random.value * 100f };
 
@@ -248,6 +251,8 @@ public class BackroomsAmbience : MonoBehaviour
                 }
             }
         }
+
+        if (complex != null) target = Mathf.Lerp(baseTension, 1f, complex.Progress);
 
         if (overrideTension)
         {

@@ -241,15 +241,16 @@ body[data-mode='home'] #menu .primary {
   top: 47.4%;
 }
 body[data-mode='levels'] #menu .levels {
-  width: 31.5%;
+  width: 49%;
   top: 56%;
   display: grid;
-  gap: 1.6cqw;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2cqw;
 }
 .levels button {
   position: relative;
   width: 100%;
-  aspect-ratio: 160/30;
+  aspect-ratio: 3.8;
 }
 .levels .solved::after {
   content: '✓';
@@ -339,7 +340,7 @@ output {
   height: 11px;
   transform: rotate(45deg);
 }
-#sensors i:last-child {
+#sensors i.receiver {
   border-radius: 50%;
 }
 #sensors .lit {
@@ -543,7 +544,7 @@ body[data-mode='end'] header {
   }
   body[data-mode='levels'] #menu .levels {
     gap: 2.5cqw;
-    width: 56%;
+    width: 70%;
   }
   #hint {
     bottom: calc(var(--foot) + 60px);
@@ -611,6 +612,7 @@ body[data-mode='end'] header {
   }
   body[data-mode='levels'] #menu .levels {
     gap: max(4px, 1vh);
+    width: 49%;
   }
   #panel {
     gap: 0 14px;
@@ -651,5 +653,50 @@ body[data-mode='end'] header {
   #nav button {
     padding: 0 7px;
     gap: 6px;
+  }
+}
+
+#circuit {
+  font-size: 13px;
+  color: #ffd3aa;
+  text-shadow: 0 1px 3px black;
+}
+#seedForm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px auto 0;
+  font-size: 13px;
+}
+#seedForm input {
+  font:
+    16px Chakra,
+    sans-serif;
+  letter-spacing: 0.1em;
+  color: white;
+  padding: 8px;
+  border: 1px solid #ffc07c;
+  background: #210f0c;
+  width: 10ch;
+  user-select: text;
+}
+#menu #seedForm button {
+  font-size: 13px;
+  width: 100px;
+}
+@media (max-width: 395px) {
+  #status {
+    gap: 3px;
+  }
+  #sensors {
+    gap: 5px;
+  }
+  #sensors i {
+    width: 9px;
+    height: 9px;
+  }
+  #levelLabel {
+    font-size: 11px;
   }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { buildRoom, position, forward, matrix, up, vec } from './space.js'
 import { createOptics } from './optics.js'
+import { complexOptics } from './complex-optics.js'
 import { decorate } from './effects.js'
 
 const { clamp, degToRad, lerp, smootherstep } = T.MathUtils
@@ -32,7 +33,8 @@ function blockers(level, models) {
 }
 function lineBlocked(blocks, from, to, sight = false) {
   const localRay = localCast.ray
-  for (const { inverse, box, detail } of blocks) {
+  for (const { inverse, box, detail, gate } of blocks) {
+    if (gate?.open) continue
     localRay.origin.copy(from).applyMatrix4(inverse)
     localRay.direction.copy(to).applyMatrix4(inverse).sub(localRay.origin)
     const d = localRay.direction.length()
@@ -47,13 +49,22 @@ function lineBlocked(blocks, from, to, sight = false) {
 export function attachRoom(level, number, models, palette, options) {
   const room = buildRoom(level, models, palette)
   const { scene, camera, actors, shared } = room
-  const physics = createOptics(level, models, actors)
+  const physics = level.plan
+    ? complexOptics(level.plan, actors)
+    : createOptics(level, models, actors)
   decorate(room, physics, palette)
   const anchors = actors.filter((a) => ['camera', 'spawn', 'cabin'].includes(a.type))
   const spawn = anchors.find((a) => a.type === 'spawn'),
     exit = actors.find((a) => a.type === 'exit')
   const controls = actors.filter((a) => a.rotatable || a.movable)
   const blocks = blockers(level, models)
+  for (const gate of physics.gates || []) {
+    blocks.push({
+      gate,
+      inverse: new T.Matrix4(),
+      box: new T.Box3().setFromCenterAndSize(gate.center, vec(0.5, 4, 6)),
+    })
+  }
   const targets = [...controls, ...anchors, exit]
   const history = []
   let current = spawn,
@@ -67,7 +78,8 @@ export function attachRoom(level, number, models, palette, options) {
   const num = { mirror: 0, camera: 0 }
   for (const a of targets) {
     a.id = a.type in num ? ++num[a.type] : 0
-    if (a.type === 'camera') {
+    if (a.center) a.center = a.center.clone()
+    else if (a.type === 'camera') {
       const model = matrix(a.pieces.find((p) => p[0] === 'security_cam')[1])
       a.center = vec(0, 5.25, 0).applyMatrix4(model)
     } else if (a.type === 'exit')
@@ -98,7 +110,7 @@ export function attachRoom(level, number, models, palette, options) {
     },
   }
   for (const a of anchors) {
-    const focus = sightlines[number][a.id]
+    const focus = sightlines[number]?.[a.id]
     if (!focus) continue
     // Bisect the two sight lines at camera 02 so both mirrors fit on a phone.
     const direction = vec()
@@ -152,6 +164,10 @@ export function attachRoom(level, number, models, palette, options) {
       height: 0.12 * distance,
     }
     shared.departure.value.copy(start)
+    if (level.plan) {
+      current.root.visible = true
+      a.root.visible = a.type !== 'camera'
+    }
     current = a
     options.transit(a)
   }
@@ -205,9 +221,15 @@ export function attachRoom(level, number, models, palette, options) {
       const delta = vec().crossVectors(f, up).multiplyScalar(dx).addScaledVector(f, dz)
       const next = a.center.clone().add(delta)
       const valid =
-        !controls.some((b) => a !== b && Math.hypot(next.x - b.center.x, next.z - b.center.z) < 1.36) &&
+        !controls.some(
+          (b) => a !== b && Math.hypot(next.x - b.center.x, next.z - b.center.z) < 1.36,
+        ) &&
         next.distanceTo(physics.target) > 0.95 &&
-        !lineBlocked(blocks, a.center, next.clone().addScaledVector(delta.clone().normalize(), 0.65)) &&
+        !lineBlocked(
+          blocks,
+          a.center,
+          next.clone().addScaledVector(delta.clone().normalize(), 0.65),
+        ) &&
         blocks.some(({ box, inverse }) =>
           box.containsPoint(next.clone().setY(0.05).applyMatrix4(inverse)),
         )

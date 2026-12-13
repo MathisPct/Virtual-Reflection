@@ -7095,7 +7095,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1867871112479229512, guid: 4d67db10f8d2bbb41b046a52308bcc6a, type: 3}
       propertyPath: nextLevelName
-      value: GameEnded
+      value: Level_4
       objectReference: {fileID: 0}
     - target: {fileID: 3202162435752894736, guid: 4d67db10f8d2bbb41b046a52308bcc6a, type: 3}
       propertyPath: m_IsActive
@@ -7107,7 +7107,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6722165595039059292, guid: 4d67db10f8d2bbb41b046a52308bcc6a, type: 3}
       propertyPath: nextLevelName
-      value: GameEnded
+      value: Level_4
       objectReference: {fileID: 0}
     - target: {fileID: 7374863284501336783, guid: 4d67db10f8d2bbb41b046a52308bcc6a, type: 3}
       propertyPath: m_IsActive

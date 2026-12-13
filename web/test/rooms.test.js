@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { MeshBasicMaterial, Vector3, Vector4, Color, Texture, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { forward, modelLibrary, vec } from '../src/space.js'
+import { generateComplex } from '../src/complex-room.js'
+import { complexPlan } from '../src/complex.js'
 import { fixtureGrid } from '../src/lighting.js'
 import { makeMaterials } from '../src/materials.js'
 import { makeMenu } from '../src/menu.js'
@@ -13,8 +15,12 @@ import { cast, trace } from '../src/optics.js'
 const data = (name) => readFileSync(new URL('../public/' + name, import.meta.url))
 const glb = data('facility.glb')
 const models = modelLibrary(
-  (await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length), ''))
-    .scene,
+  (
+    await new GLTFLoader().parseAsync(
+      glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length),
+      '',
+    )
+  ).scene,
 )
 function makePalette() {
   const shader = () =>
@@ -262,7 +268,10 @@ test('Room 3: flights, free look and backtracking keep the horizon level', () =>
 })
 test('Room 3: follow the camera markers to the source and frame both return mirrors', () => {
   try {
-    for (const [w, h] of [[1280, 720], [393, 852]]) {
+    for (const [w, h] of [
+      [1280, 720],
+      [393, 852],
+    ]) {
       globalThis.innerWidth = w
       globalThis.innerHeight = h
       const r = build(3, true, w < h)
@@ -364,5 +373,97 @@ test('Unity menu keeps the projected panel aligned after a screen rotation', () 
     }
   } finally {
     delete globalThis.innerHeight
+  }
+})
+
+test('Complex seeds reproduce the route, count, camera offsets and starting angles', () => {
+  for (const seed of [0, -1, 1000000, '42x', 2.5]) assert.throws(() => complexPlan(seed))
+  // Kept in sync with the Unity editor check.
+  assert.deepEqual(
+    complexPlan(42).mirrors.map((m) => m.angle),
+    [9, -10, -10, -107, -69, 102],
+  )
+  assert.deepEqual(complexPlan(4321), complexPlan(4321))
+  assert.notDeepEqual(complexPlan(42), complexPlan(43))
+  assert.deepEqual(
+    new Set(Array.from({ length: 50 }, (_, i) => complexPlan(i + 1).mirrors.length)),
+    new Set([5, 6, 7]),
+  )
+})
+
+test('Complex cameras, split beams, intermediate shutters, relocking and exit', (t) => {
+  t.after(() => {
+    delete globalThis.innerWidth
+    delete globalThis.innerHeight
+  })
+  globalThis.innerWidth = 390
+  globalThis.innerHeight = 844
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 42, 123456, 966119, 999999]) {
+    const level = generateComplex(seed, models)
+    let exits = 0
+    const room = attachRoom(level, 4, models, makePalette(), {
+      portrait: true,
+      selection() {},
+      transit() {},
+      calm: () => true,
+      update() {},
+      next() {
+        exits++
+      },
+    })
+    room.camera.aspect = innerWidth / innerHeight
+    room.tick(0.01)
+    assert.deepEqual(room.result.open, [false, false])
+    assert.equal(room.result.paths.length, 2)
+    assert.equal(room.result.unlocked, false)
+    const { mirrors, gates } = room.physics
+    assert.ok(room.result.lit.has(mirrors[0]))
+    assert.equal(room.result.paths[0].at(-1).x, gates[0].center.x)
+    assert.deepEqual(room.result.paths[0][1], room.result.paths[1][0])
+    for (const [i, a] of mirrors.entries()) {
+      // The button cycle includes a portrait-friendly shot of every mirror.
+      let visible = false
+      for (let j = 0; j < room.anchors.length; j++) {
+        room.nextView()
+        room.tick(0.02)
+        if (room.project(a)) {
+          visible = true
+          break
+        }
+      }
+      assert.ok(visible, 'seed ' + seed + ' camera for ' + i)
+      const m = level.plan.mirrors[i]
+      room.select(a)
+      room.change(0, 0, m.solution - m.angle)
+      assert.ok(room.result.lit.has(a), 'seed ' + seed + ' mirror ' + i)
+      if (i === level.plan.decks[0].mirrors.length - 1)
+        assert.deepEqual(room.result.open, [true, false])
+    }
+    assert.equal(room.result.unlocked, true)
+    assert.deepEqual(room.result.open, [true, true])
+    const [trunk, lower, upper] = room.result.paths
+    assert.equal(trunk[3].y - trunk[2].y, 8)
+    assert.deepEqual(trunk[1], lower[0])
+    assert.deepEqual(trunk[4], upper[0])
+    const second = mirrors[level.plan.decks[0].mirrors.length]
+    room.select(second)
+    room.change(0, 0, 45)
+    assert.deepEqual(room.result.open, [true, false])
+    assert.equal(room.result.unlocked, false)
+    room.change(0, 0, -45)
+    room.tick(2)
+    for (const door of [...gates, room.exit]) assert.equal(door.opening, 1)
+    room.select(mirrors[0])
+    room.change(0, 0, 45)
+    assert.equal(room.result.unlocked, false)
+    assert.deepEqual(room.result.open, [false, false])
+    room.tick(2)
+    for (const door of [...gates, room.exit]) assert.equal(door.opening, 0)
+    room.teleport(room.exit)
+    assert.equal(room.travelling, false)
+    room.change(0, 0, -45)
+    room.teleport(room.exit)
+    room.tick(0.02)
+    assert.equal(exits, 1)
   }
 })

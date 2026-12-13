@@ -5,6 +5,8 @@ import { attachRoom } from './game.js'
 import { screen } from './post.js'
 import { loadMenu, makeMenu } from './menu.js'
 import { makeEnding } from './ending.js'
+import { generateComplex } from './complex-room.js'
+import { validSeed } from './complex.js'
 import { Sound } from './audio.js'
 
 const $ = (id) => document.getElementById(id)
@@ -12,7 +14,10 @@ const canvas = $('view'),
   sound = new Sound()
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
 const pad = (n) => String(n).padStart(2, '0')
+const complexNumber = 4
+const randomSeed = () => 1 + Math.floor(Math.random() * 999999)
 const names = {
+  receiver: 'Récepteur',
   camera: 'Caméra',
   spawn: 'Départ',
   cabin: 'Cabine',
@@ -124,7 +129,7 @@ function home() {
 function choose() {
   setMode('levels')
   $('menu').innerHTML = '<h2>Choix du niveau</h2><div class="levels"></div>'
-  levels.forEach((_, i) => {
+  for (let i = 0; i < complexNumber; i++) {
     const b = document.createElement('button')
     const done = solved & (1 << i)
     b.textContent = i + 1
@@ -132,7 +137,7 @@ function choose() {
     b.classList.toggle('solved', !!done)
     b.onclick = () => play(i + 1)
     document.querySelector('.levels').append(b)
-  })
+  }
   const back = action('‹', home, 'back')
   back.setAttribute('aria-label', 'Retour')
   resize()
@@ -148,9 +153,41 @@ function help() {
     (touch
       ? ''
       : '<p><b>Clavier</b> — ZQSD / WASD ou flèches pour déplacer, A / Q et E ou glisser avec le clic droit pour tourner. Maj ralentit. Échap ou L ouvre la pause.</p>') +
+    '<p><b>Salle 4</b> — À chaque étage, le séparateur dévie une partie du laser. Oriente les miroirs vers le récepteur latéral pour ouvrir le sas. Maintiens les deux circuits allumés, puis vise le dernier récepteur. La pause permet de choisir une graine.</p>' +
     '<p>Quand tous les témoins brillent, rejoins la <b>sortie</b>.</p>'
   previousMenu = back
   action('Retour', back)
+}
+function seedControls(seed) {
+  setMode('help')
+  previousMenu = pause
+  $('menu').innerHTML =
+    '<h2>Salle 04</h2><p>Une même graine reproduit le complexe et les angles de départ, sur le web et dans Unity. Saisis un nombre de 1 à 999999.</p>'
+  const box = document.createElement('form')
+  box.id = 'seedForm'
+  box.innerHTML =
+    '<label for="seed">Graine</label><input id="seed" inputmode="numeric" required pattern="[1-9][0-9]{0,5}" maxlength="6" title="Nombre de 1 à 999999"><button>Lancer</button>'
+  $('menu').append(box)
+  const field = $('seed')
+  field.value = seed
+  box.onsubmit = (e) => {
+    e.preventDefault()
+    if (validSeed(field.value)) play(complexNumber, Number(field.value))
+  }
+  action('Nouvelle graine', () => play(complexNumber))
+  const copy = action('Copier le lien · ' + seed, async () => {
+    const link = new URL(location.href)
+    link.searchParams.set('seed', seed)
+    try {
+      await navigator.clipboard.writeText(link.href)
+      copy.textContent = 'Lien copié'
+    } catch {
+      field.value = seed
+      field.select()
+      copy.textContent = 'Graine à copier · ' + seed
+    }
+  })
+  action('Retour', pause)
 }
 function pause() {
   if (mode === 'game' || mode === 'end') previousMode = mode
@@ -166,7 +203,11 @@ function pause() {
       resume()
       room.teleport(room.spawn)
     })
-    action('Recommencer', () => play(level))
+    if (room.level.plan) {
+      const seed = room.level.plan.seed
+      action('Graine · ' + seed, () => seedControls(seed))
+    }
+    action('Recommencer', () => play(level, room.level.plan?.seed))
     action('Comment jouer', help)
   }
   const option = action('Effets réduits · ' + (calm ? 'oui' : 'non'), () => {
@@ -186,9 +227,26 @@ function escape() {
   else if (mode === 'help') previousMenu()
 }
 function update(result, previous) {
-  sound.ambience.sensors(result.lit.size, room.physics.mirrors.length + 1, result.unlocked)
+  sound.ambience.sensors(
+    result.lit.size,
+    room.physics.mirrors.length + (room.physics.receivers?.length ?? 1),
+    result.unlocked,
+  )
   lights.forEach((el, i) => el.classList.toggle('lit', result.lit.has(room.physics.required[i])))
   $('leave').hidden = !result.unlocked
+  if (result.open) {
+    const stage = result.open.filter(Boolean).length
+    $('circuit').textContent = result.unlocked
+      ? 'Sortie ouverte'
+      : ['Sas 1 · Étage bas', 'Sas 2 · Étage haut', 'Récepteur final'][stage]
+    if (previous && stage > previous.open.filter(Boolean).length) {
+      hint(
+        stage === 1
+          ? 'Sas 1 ouvert · Suis le laser à l’étage'
+          : 'Sas 2 ouvert · Vise le dernier récepteur',
+      )
+    }
+  }
   if (result.unlocked && !previous?.unlocked) {
     solved |= 1 << (level - 1)
     save('solved', solved)
@@ -219,7 +277,7 @@ function selection(a, previous) {
   dirty = true
 }
 function next() {
-  if (level < 3) play(level + 1)
+  if (level < complexNumber) play(level + 1)
   else {
     closeRoom()
     sound.enter('end')
@@ -249,22 +307,31 @@ const callbacks = {
     $('cams').querySelector('span').textContent = label(a)
   },
 }
-function play(number) {
+function play(number, seed) {
   closeRoom()
   level = number
   sound.enter('game')
   setMode('game')
-  room = attachRoom(levels[level - 1], level, models, palette, {
+  if (number === complexNumber) seed ??= randomSeed()
+  const data = number === complexNumber ? generateComplex(seed, models) : levels[level - 1]
+  room = attachRoom(data, level, models, palette, {
     ...callbacks,
     portrait: innerWidth < innerHeight,
   })
-  $('levelLabel').textContent = 'Salle ' + pad(level)
+  $('levelLabel').textContent = 'Salle ' + pad(level) + (data.plan ? ' · ' + seed : '')
+  $('circuit').hidden = !data.plan
   $('panel').hidden = true
   $('cams').querySelector('span').textContent = 'Départ'
   $('sensors').replaceChildren()
   lights = room.physics.required.map((a) => {
     const i = document.createElement('i')
-    i.title = a === room.physics.receiver ? 'Récepteur' : label(a)
+    i.title =
+      data.plan && a.type === 'receiver'
+        ? a === room.physics.receiver
+          ? 'Récepteur final'
+          : 'Sas ' + (a.floor + 1)
+        : label(a)
+    if (a.type === 'receiver') i.className = 'receiver'
     $('sensors').append(i)
     return i
   })
@@ -298,6 +365,7 @@ function play(number) {
       'Sélectionne une caméra pour te téléporter',
       'Change de caméra pour rejoindre les miroirs',
       'Les miroirs de cette salle pivotent sur place',
+      'Suis le faisceau latéral avec les caméras pour ouvrir le premier sas',
     ][level - 1],
     5,
   )
@@ -527,7 +595,9 @@ async function start() {
   ])
   fx = screen(renderer, palette.shared, touch)
   bind()
-  home()
+  const seed = new URLSearchParams(location.search).get('seed')
+  if (validSeed(seed)) play(complexNumber, Number(seed))
+  else home()
   lastTime = performance.now()
   frame(lastTime)
   $('loading').remove()

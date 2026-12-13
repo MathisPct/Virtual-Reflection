@@ -116,32 +116,43 @@ export function decorate(room, optics, palette) {
     if (a.movable !== undefined) {
       a.focus = new T.Mesh(focusGeometry, selection)
       a.focus.visible = false
-      a.focus.position.y = a.matrix[7] > 7 ? -1.8 : 0.35
+      a.focus.position.y = room.level.plan ? -1.32 : a.matrix[7] > 7 ? -1.8 : 0.35
       a.root.add(a.focus)
       const shadow = new T.Mesh(shadowGeo, shadowMat)
       shadow.position.y = 0.118 - a.root.position.y
       if (a.movable) a.root.add(shadow)
     }
     if (a.type === 'receiver') {
-      const ring = new T.Mesh(new T.TorusGeometry(4.5, 0.36, 8, 36).rotateX(Math.PI / 2), a.indicator)
+      const ring = new T.Mesh(
+        new T.TorusGeometry(4.5, 0.36, 8, 36).rotateX(Math.PI / 2),
+        a.indicator,
+      )
       ring.matrix.copy(matrix(a.sensor))
       ring.matrixAutoUpdate = false
       scene.add(ring)
     }
-    if (a.type === 'exit') {
+    if (a.door) {
       a.closed = a.door.matrix.elements[13]
-      a.height = (6.19 * Math.abs(a.door.matrix.elements[5])) / 1.07195
+      a.height = room.level.plan ? 4.1 : (6.19 * Math.abs(a.door.matrix.elements[5])) / 1.07195
     }
   }
-  const beam = createBeam(scene)
+  const beams = [createBeam(scene)]
   const exit = actors.find((a) => a.type === 'exit')
   function refresh() {
     scene.updateMatrixWorld(true)
     const result = optics.update()
     room.result = result
-    beam(result.points)
-    for (const a of [...optics.mirrors, optics.receiver]) {
-      a.indicator.uniforms.emission.value.set(result.lit.has(a) ? 0x23ffe6 : 0xff3009).multiplyScalar(2)
+    const paths = result.paths || [result.points]
+    paths.forEach((path, i) => (beams[i] ??= createBeam(scene))(path))
+    for (let i = paths.length; i < beams.length; i++) beams[i]([])
+    optics.gates?.forEach((a, i) => {
+      a.open = result.open[i]
+    })
+    exit.open = result.unlocked
+    for (const a of [...optics.mirrors, ...(optics.receivers || [optics.receiver])]) {
+      a.indicator.uniforms.emission.value
+        .set(result.lit.has(a) ? 0x23ffe6 : 0xff3009)
+        .multiplyScalar(2)
     }
     palette.mats.Glowing.uniforms.emission.value
       .set(result.unlocked ? 0x64ffea : 0x91ffe9)
@@ -158,14 +169,17 @@ export function decorate(room, optics, palette) {
     }
     return result
   }
-  let opening = 0
+  const doors = [...(optics.gates || []), exit]
+  for (const door of doors) door.opening = 0
   function tick(dt) {
-    opening = T.MathUtils.clamp(opening + dt * (room.result.unlocked ? 1 : -1) * 0.92, 0, 1)
-    exit.door.matrix.elements[13] = exit.closed + exit.height * T.MathUtils.smoothstep(opening, 0, 1)
-    exit.door.matrixWorldNeedsUpdate = true
+    for (const a of doors) {
+      a.opening = T.MathUtils.clamp(a.opening + dt * (a.open ? 1 : -1) * 0.92, 0, 1)
+      a.door.matrix.elements[13] = a.closed + a.height * T.MathUtils.smoothstep(a.opening, 0, 1)
+      a.door.matrixWorldNeedsUpdate = true
+    }
   }
   room.refresh = refresh
   room.tickDoor = tick
-  room.doorMoving = () => opening !== (room.result.unlocked ? 1 : 0)
+  room.doorMoving = () => doors.some((a) => a.opening !== Number(a.open))
   refresh()
 }

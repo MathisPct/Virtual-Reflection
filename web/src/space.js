@@ -40,7 +40,7 @@ export function buildRoom(level, models, palette) {
   const scene = new T.Scene()
   scene.background = new T.Color(0x07121b)
   const { mats, shader, lightRoom, shared } = palette
-  lightRoom(level)
+  lightRoom(level, models)
   const batches = new Map(),
     actors = [],
     clusters = []

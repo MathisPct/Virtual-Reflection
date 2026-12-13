@@ -8,6 +8,8 @@ export function makeEnding(models, palette, caption) {
     camera = new T.PerspectiveCamera(64, 1, 0.04, 180)
   const { mats, shared, shader } = palette
   scene.background = new T.Color(0x02060b)
+  palette.lightRoom({ lights: [], pieces: [] }, models)
+  shared.haze.value.setRGB(0.01, 0.026, 0.037)
   shared.power.value = 1
   shared.transit.value = 0
   shared.colors.value.forEach((v) => v.set(0, 0, 0, 1))

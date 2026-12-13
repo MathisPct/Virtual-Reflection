@@ -2,7 +2,7 @@ import * as T from 'three'
 import { makeMaterials } from './materials.js'
 import { loadModels } from './space.js'
 import { attachRoom } from './game.js'
-import { screen } from './effects.js'
+import { screen } from './post.js'
 import { loadMenu, makeMenu } from './menu.js'
 import { makeEnding } from './ending.js'
 import { Sound } from './audio.js'
@@ -103,7 +103,6 @@ function closeRoom() {
     if (m.map !== menuAssets.wide && m.map !== menuAssets.compact) m.map?.dispose()
     m.dispose()
   }
-  palette.shared.fog.value = 0.017
   palette.shared.power.value = 1
   palette.shared.pulse.value = 0
   palette.shared.transit.value = 0
@@ -319,7 +318,7 @@ function updateMarkers() {
 function resize() {
   const w = innerWidth,
     h = innerHeight
-  const ratio = Math.min(devicePixelRatio, Math.sqrt((touch ? 1000000 : 1850000) / (w * h)), 2)
+  const ratio = Math.min(devicePixelRatio, Math.sqrt((touch ? 1350000 : 3150000) / (w * h)), 2)
   renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false)
   fx.resize(canvas.width, canvas.height)
   room.camera.aspect = w / h
@@ -529,7 +528,7 @@ async function start() {
     Promise.all([1, 2, 3].map((i) => fetch('./level' + i + '.json').then((r) => r.json()))),
     loadMenu(),
   ])
-  fx = screen(renderer, palette.shared)
+  fx = screen(renderer, palette.shared, touch)
   bind()
   home()
   lastTime = performance.now()

@@ -42,7 +42,7 @@ export function makeMenu({ level, wide, compact }, models, palette, element) {
       map: wide,
       transparent: true,
       opacity: 0.5,
-      color: 0xffd5aa,
+      color: 0xe9b585,
       depthWrite: false,
     }),
   )

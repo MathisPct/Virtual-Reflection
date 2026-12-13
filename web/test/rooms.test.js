@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { MeshBasicMaterial, Vector3, Vector4, Color, Texture, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelLibrary, vec } from '../src/space.js'
+import { fixtureGrid } from '../src/lighting.js'
 import { makeMaterials } from '../src/materials.js'
 import { makeMenu } from '../src/menu.js'
 import { attachRoom } from '../src/game.js'
@@ -18,7 +19,7 @@ const models = modelLibrary(
 function makePalette() {
   const shader = () =>
     Object.assign(new MeshBasicMaterial(), { uniforms: { emission: { value: new Color() } } })
-  const vectors = () => ({ value: Array.from({ length: 8 }, () => new Vector4()) })
+  const vectors = () => ({ value: Array.from({ length: 12 }, () => new Vector4()) })
   return {
     mats: { High_tech: shader(), Glowing: shader(), Wall: shader() },
     shader,
@@ -52,6 +53,63 @@ function build(i, calm = false, portrait = false, palette = makePalette()) {
   assert.equal(room.result.unlocked, false)
   return room
 }
+
+test('Spotlight volume follows Unity forward, cone and range', () => {
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
+  const grid = fixtureGrid([[identity, [0.62, 1, 0.98], 2, 4, 0, 90, 25]])
+  const { data, width, height, depth } = grid.map.image
+  const voxel = (x, y, z) => {
+    const [u, v, w] = vec(x, y, z)
+      .sub(grid.origin)
+      .divide(grid.scale)
+      .multiply(vec(width, height, depth))
+      .floor()
+      .toArray()
+    const offset = ((w * height + v) * width + u) * 4
+    return data.slice(offset, offset + 4)
+  }
+  assert.ok(voxel(0, 0, -1)[3] > voxel(0, 0, -3)[3])
+  assert.ok(voxel(0, 0, -1)[2] > 200)
+  assert.equal(voxel(0, 0, 1)[3], 0)
+  assert.equal(voxel(2, 0, -1)[3], 0)
+  assert.equal(voxel(3, 0, -3)[3], 0)
+})
+
+test('Room changes replace the light grid, fog and laser impact lights', async (t) => {
+  t.mock.method(TextureLoader.prototype, 'loadAsync', async () => new Texture())
+  const palette = await makeMaterials()
+  const { shared } = palette
+  build(3, true, false, palette)
+  const grid = shared.fixtures.value
+  assert.ok(grid.isData3DTexture)
+  assert.ok(grid.image.data.byteLength < 8 * 1024 * 1024)
+  assert.ok(shared.haze.value.r > shared.haze.value.b)
+  assert.equal(shared.fogSquared.value, true)
+  let disposed = false
+  grid.addEventListener('dispose', () => {
+    disposed = true
+  })
+  const room = build(1, true, false, palette)
+  assert.ok(disposed)
+  assert.ok(shared.haze.value.b > shared.haze.value.r)
+  assert.equal(shared.fogSquared.value, false)
+  room.select(room.physics.tower)
+  room.change(0, 0, 90)
+  const active = () => shared.colors.value.slice(7).filter((v) => v.x > 0).length
+  assert.equal(active(), 3)
+  for (const [i, p] of room.result.points.slice(1).entries())
+    assert.ok(
+      vec()
+        .copy(shared.lights.value[7 + i])
+        .distanceTo(p) < 1e-6,
+    )
+  room.change(0, 0, -90)
+  assert.equal(active(), 1)
+  palette.lightRoom(JSON.parse(data('menu.json')), models)
+  assert.equal(active(), 0)
+  assert.equal(shared.fog.value, 0)
+})
+
 test('Mirror faces use the Unity wall finish in every room', async (t) => {
   t.mock.method(TextureLoader.prototype, 'loadAsync', async () => new Texture())
   const palette = await makeMaterials()

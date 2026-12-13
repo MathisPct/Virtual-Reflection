@@ -68,7 +68,7 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 | --- | --- | --- |
 | ![Émetteur avec les commandes tactiles](docs/telephone.jpg) | ![Transit numérique entre deux caméras](docs/transit.jpg) | ![Miroir sélectionné dans WebKit](docs/tablette.jpg) |
 
-[Rebond du laser sur un miroir de la salle 2](docs/rebond.jpg) · [Entrée de la salle 3 sur tablette dans WebKit](docs/tablette-salle-3.jpg)
+[Rebond sur téléphone dans WebKit](docs/rebond-telephone.jpg) · [Entrée de la salle 3 sur tablette dans WebKit](docs/tablette-salle-3.jpg)
 
 <details>
 <summary>Voir la fin du jeu</summary>
@@ -77,6 +77,21 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 
 </details>
 
+## Comparatif graphique
+
+Les deux versions web ont été capturées dans Chromium en 1 152 × 648, depuis la même caméra et avec la même orientation des miroirs. La colonne de gauche montre la version [f71a899](https://github.com/MathisPct/Virtual-Reflection/commit/f71a899ea5b434f0ebcb2209fed4ad462975cccd).
+
+| Avant | Après |
+| --- | --- |
+| ![Salle 2, caméra 05 avant](docs/avant-rebond.jpg) | ![Salle 2, halo et point de rebond](docs/rebond.jpg) |
+| ![Salle 3, caméra 07 avant](docs/avant-salle-3.jpg) | ![Salle 3, éclairage des néons et brume orangée](docs/salle-3.jpg) |
+
+## Rendu
+
+- Les projecteurs reprennent les positions et les angles d’ouverture des scènes Unity. Au chargement, `lighting.js` calcule une grille de lumière à partir des petits projecteurs et des bandes lumineuses des maillages. Les éléments mobiles utilisent cette grille en temps réel. Les grandes sources et jusqu’à cinq points d’impact du laser sont éclairés individuellement.
+- La première salle garde sa brume froide. Les deux suivantes reprennent la brume orange d’Unity, atténuée à courte distance pour garder les commandes et les récepteurs visibles. Les métaux utilisent les cartes de brillance du projet. Les miroirs gardent le matériau opaque `Wall` et dévient le laser selon la normale de la face touchée.
+- `post.js` applique des ombres de contact calculées en espace écran, un halo à plusieurs échelles, une courbe de contraste inspirée d’ACES et un anticrénelage FXAA. Le calcul se fait en HDR si le navigateur accepte les cibles flottantes, avec une variante 8 bits dans le cas contraire. Sur écran tactile, les ombres utilisent huit échantillons par point au lieu de quatorze. La résolution interne est plafonnée à 1,35 million de pixels sur écran tactile et à 3,15 millions sur ordinateur.
+
 ## Origine et adaptations
 
 - La base Unity est le commit `7a84a8d` de `port-3d`. Les fichiers `public/menu.json`, `public/level1.json`, `level2.json` et `level3.json` reprennent les transformations des scènes et des prefabs actifs, les sources lumineuses, les capteurs, les points de vue et les contraintes de déplacement.
@@ -84,10 +99,10 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 - Le calcul des rebonds utilise les intersections horizontales avec les triangles des maillages. Il conserve les limites de 25 rebonds et de 50 unités par segment. Chaque changement de pose recalcule les témoins et la porte. Les collisions de déplacement et de sélection utilisent des volumes simplifiés.
 - La salle 2 comporte deux miroirs obligatoires et deux relais. Dans la salle 3, les trois miroirs sont fixes en translation. Le dernier miroir du trajet démarre décalé de 6° dans le navigateur, car les orientations importées envoient directement le rayon vers le récepteur.
 - Certains angles de caméra sont ajustés pour cadrer une cible. Le bouton de caméra fait défiler les points de vue, notamment quand un repère sort du champ en portrait.
-- Le rendu utilise des instances, une sélection de lumières, des textures WebP et des shaders spécifiques au Web. Les faces des miroirs reprennent le matériau `Wall` du prefab Unity. Elles ne reproduisent pas le décor. Le laser rebondit selon la normale de la face touchée. Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
+- Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
 - La cinématique recrée le recul de la caméra et la grille de 6 × 5 cellules. Les effets, les matériaux et les animations sont adaptés au navigateur. Le mode casque VR historique est hors du périmètre de la version PC.
 - Les tests de `test/ambience.test.js` vérifient les fréquences, le double battement, la montée et la baisse de tension, les coupures et le mode muet.
-- Les tests de `test/rooms.test.js` chargent le GLB, le menu et les trois salles du jeu. Ils vérifient le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
+- Les tests de `test/rooms.test.js` chargent le GLB, le menu et les trois salles du jeu. Ils vérifient la portée et l’orientation des projecteurs, la réinitialisation de la lumière et de la brume entre les salles, le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
 
 ## Régénérer les données Unity
 
@@ -98,4 +113,4 @@ python web/tools/levels.py
 blender -b --python web/tools/meshes.py
 ```
 
-Ces scripts ciblent les scènes et les identifiants de meshes de ce projet. Les six textures WebP proviennent des cartes de couleur et de normales T_10, T_20 et T_47 de `Assets/Ressources/Materials/Textures/ImportedTextures`. Les polices et les MP3 sont extraits de `Assets/fonts` et `Assets/Ressources/Sound`. Le répertoire `public/ui/` contient les fichiers `bouton3.png` et `boutoncarre2.png` d’origine et les conversions WebP des fonds `fond5.png` et `fond7.png`.
+Ces scripts ciblent les scènes et les identifiants de meshes de ce projet. Les textures WebP proviennent de `Assets/Ressources/Materials/Textures/ImportedTextures`. Les cartes de couleur et de normales T_10, T_20 et T_47 conservent leur résolution de 1 024 × 1 024. Les cartes de brillance T_32 et T_37 sont converties en 512 × 512 pour le Web. Les polices et les MP3 sont extraits de `Assets/fonts` et `Assets/Ressources/Sound`. Le répertoire `public/ui/` contient les fichiers `bouton3.png` et `boutoncarre2.png` d’origine et les conversions WebP des fonds `fond5.png` et `fond7.png`.

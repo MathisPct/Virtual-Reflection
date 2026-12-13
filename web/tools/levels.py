@@ -77,7 +77,7 @@ def read(path):
     )
     for i in range(1, len(groups), 3):
         tag, key, source = groups[i : i + 3]
-        if tag in ("1", "4", "23", "33", "108", "114", "224", "1001"):
+        if tag in ("1", "4", "23", "33", "104", "108", "114", "224", "1001"):
             data = next(iter(yaml.load(source, Loader=yaml.CSafeLoader).values()))
             data["type"] = int(tag)
             docs[int(key)] = data
@@ -106,6 +106,13 @@ def apply(docs, mods):
 def build(path):
     level = {"pieces": [], "lights": [], "actors": []}
     docs = read(path)
+    render = next(d for d in docs.values() if d["type"] == 104)
+    if render["m_Fog"]:
+        level["fog"] = {
+            "color": list(render["m_FogColor"].values())[:3],
+            "mode": render["m_FogMode"],
+            "density": render["m_FogDensity"],
+        }
     required = set()
     for inst in docs.values():
         if inst["type"] != 1001:
@@ -224,6 +231,7 @@ def build(path):
                         l["m_Intensity"],
                         l["m_Range"],
                         l["m_Type"],
+                        *([l["m_SpotAngle"], l["m_InnerSpotAngle"]] if l["m_Type"] == 0 else []),
                     ]
                 )
             if 33 not in bytype or 23 not in bytype or not bytype[23]["m_Enabled"]:

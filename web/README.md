@@ -46,30 +46,34 @@ Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une
 
 La pause permet de reprendre, de revenir à la caméra précédente ou au départ, de recommencer la salle et de réduire les effets. **Effets réduits** désactive le transit animé, les coupures de lumière et le mouvement de respiration. Le jeu tient compte du réglage système de réduction des animations. Le navigateur conserve les salles réussies et les préférences audio et visuelles.
 
-## Salle 4 · Les ateliers optiques
+## Salle 4 · Les sept chambres
 
-La sortie de la salle 3 mène au complexe. On peut aussi choisir **Niveaux → 4**. Cherche les caméras suspendues à leur anneau lumineux et sélectionne-les dans le décor. Le puits entre les deux étages se traverse en regardant vers le haut.
+La sortie de la salle 3 mène à la salle 4. On peut aussi choisir **Niveaux → 4**. La salle est une suite de sept chambres. Chacune repose sur une seule idée, rappelée en entrant. L’objectif reste affiché sous le numéro de la chambre et les pastilles de la barre d’état donnent les couleurs attendues. Quand tous les récepteurs sont allumés, la porte du fond s’ouvre sur la chambre suivante.
 
-À chaque étage, un prisme répartit la lumière entre trois sorties. Un rayon traverse l’atelier du chariot, un autre va vers les miroirs et le troisième rejoint directement le mélangeur devant le sas.
+Les mêmes règles valent partout :
 
-1. **Levage.** Tourne le prisme pour modifier la couleur du rail. Déplace le chariot avec les flèches gauche et droite, puis pivote-le pour changer de côté. Les barres au-dessus des bornes indiquent leur ordre. La première commande la plateforme dans l’autre aile.
-2. **Étalonnage.** Si le jeu le demande, laisse le moteur allumé et dirige le faisceau latéral vers le récepteur. Les miroirs montés sur de courts rails ont trois positions. Le récepteur mémorise le premier passage. Retourne au chariot.
-3. **Relais et fusion.** Alimente le relais s’il est présent. La dernière borne renvoie la lumière du rail au-dessus de la salle. Sa couleur s’ajoute à celle du rayon direct. Rouge et vert donnent du jaune, vert et bleu du cyan, rouge et bleu du magenta. La bonne combinaison verrouille la plateforme.
-4. **Sas.** Maintiens la fusion et éclaire le récepteur de l’aile des miroirs. Le faisceau traverse le sas. Les deux étages doivent rester alimentés pour atteindre la sortie.
+- **Addition.** Un transformateur additionne au plus deux faisceaux et les renvoie par sa buse. Rouge et vert donnent du jaune, vert et bleu du cyan, rouge et bleu du magenta. Deux couleurs complémentaires donnent du blanc. Ses deux voyants comptent les entrées. Au troisième faisceau, il sature et s’éteint.
+- **Soustraction.** Un filtre ne laisse passer que les couleurs qu’il contient. Le jaune et le magenta ne partagent que le rouge.
+- **Décomposition.** Un prisme envoie chaque couleur primaire par la face de sa couleur. Une lame semi-réfléchissante renvoie le faisceau et le laisse aussi passer.
+- **Exactitude.** Un récepteur ne s’allume qu’avec sa couleur exacte. Le bandeau au-dessus indique la couleur attendue et la sphère montre ce qu’il reçoit. Un verrou, entouré d’un anneau, mémorise sa couleur et ouvre la vanne reliée par son câble.
 
-Les carrés de la barre d’état correspondent aux bornes, les losanges aux miroirs et les cercles aux récepteurs. Un témoin allumé indique une étape validée ou un objet alimenté.
-
-| Difficulté | Délai entre deux bornes | Étalonnage et relais |
+| Chambre | Idée | À faire |
 | --- | --- | --- |
-| Libre | Sans limite | Aucun |
-| Défi · par défaut | 30 s | À l’étage supérieur |
-| Expert | 15 s | Aux deux étages |
+| 1 · Fusion | Deux primaires s’additionnent. | Diriger le premier faisceau vers le transformateur, puis orienter le second émetteur. |
+| 2 · Complémentaires | Un transformateur n’accepte que deux faisceaux. | Composer une couleur, ajouter sa complémentaire pour obtenir du blanc et détourner l’émetteur en trop. |
+| 3 · Décomposition | Le prisme sépare la lumière blanche. | Envoyer une primaire seule et recombiner les deux autres. |
+| 4 · Partage | La lame partage un faisceau. | Placer la lame sur son rail pour qu’une même source alimente deux transformateurs. |
+| 5 · Filtres | Les filtres soustraient. | Régler trois chariots de filtres. Le filtre central sert aux deux faisceaux. |
+| 6 · Mémoire | L’ordre des actions compte. | Allumer le verrou pour ouvrir la vanne, puis retirer un faisceau pour éviter la saturation. |
+| 7 · Spectre | Synthèse. | Allumer trois récepteurs avec une seule source blanche. |
 
-Le décompte démarre quand tu cesses d’alimenter la dernière borne validée. La pause suspend le chrono. Si la plateforme redescend, réactive le levage. Les réglages des miroirs et l’étalonnage sont conservés.
+Les flèches déplacent les lames sur rail et les chariots de filtres d’un cran. Les miroirs et certains émetteurs pivotent comme dans les autres salles.
 
-**Pause → Graine** permet de choisir une difficulté, de saisir un nombre de 1 à 999999 ou de copier le lien de la partie. Le lien `?seed=42&mode=1` ouvre la graine 42 en Défi. Les valeurs 0 et 2 correspondent à Libre et Expert. La même graine avec la même difficulté reproduit le complexe dans Unity. **Recommencer** réinitialise la partie. Après la résolution, **Complexe suivant** conserve la difficulté et enchaîne une autre graine. **Sortir** lance la cinématique.
+La graine permute les couleurs primaires, inverse la chambre en miroir et change les angles de départ. Chaque chambre a ainsi douze variantes qui gardent la même solution. **Pause → Graine** permet de saisir un nombre de 1 à 999999, de revenir à une chambre déjà atteinte ou de copier le lien de la partie. Le lien `?seed=42&salle=3` ouvre la troisième chambre de la graine 42. **Recommencer** réinitialise la chambre en cours.
 
-Le [générateur](src/complex.js) choisit les tracés, les caméras et les mécanismes. Les [fabriques de pièces](src/complex-parts.js) réutilisent les mêmes géométries pour les deux étages. [workshop.js](src/workshop.js) gère les couleurs, la plateforme et la mémoire des bornes, et [complex-optics.js](src/complex-optics.js) relie ces mécanismes aux réflexions et aux portes. Pour parcourir 10 000 graines supplémentaires avec les commandes de visée et de sélection, lance `CHECK_COMPLEX=1 npm test` dans le dossier `web`.
+Le [générateur](src/chambers.js) décrit les sept chambres, la simulation de la lumière et le solveur. [chamber-room.js](src/chamber-room.js) construit la pièce, [chamber-parts.js](src/chamber-parts.js) fournit les pièces et [chamber-optics.js](src/chamber-optics.js) relie les réflexions aux témoins, aux vannes et aux portes. Pour vérifier 300 graines supplémentaires en suivant les caméras, en paysage et en portrait, lance `CHECK_CHAMBERS=1 npm test` dans le dossier `web`.
+
+La version Unity de la salle 4 n’a pas encore été mise à jour. Elle garde l’atelier optique précédent.
 
 ## Ambiance sonore
 
@@ -88,8 +92,8 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 | ![Émetteur piloté au clavier et à la souris](docs/emetteur.jpg) | ![Miroir et caméra de surveillance dans la deuxième salle](docs/salle-2.jpg) |
 | **Salle 3 · Couloirs** | **Sélection des niveaux** |
 | ![Couloir de la troisième salle](docs/salle-3.jpg) | ![Accès aux salles](docs/niveaux.jpg) |
-| **Salle 4 · Entrée** | **Salle 4 · Atelier du rail** |
-| ![Caméra suspendue près du prisme](docs/salle-4.jpg) | ![Chariot et bornes de couleur dans le hall](docs/atelier.jpg) |
+| **Salle 4 · Décomposition** | **Salle 4 · Partage** |
+| ![Prisme, miroirs et transformateur dans la troisième chambre](docs/salle-4.jpg) | ![Lame semi-réfléchissante alimentant deux transformateurs](docs/partage.jpg) |
 
 | Téléphone | Téléportation | Tablette |
 | --- | --- | --- |
@@ -129,7 +133,7 @@ Les deux versions web ont été capturées dans Chromium en 1 152 × 648, depuis
 - Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
 - La cinématique recrée le recul de la caméra et la grille de 6 × 5 cellules. Les effets, les matériaux et les animations sont adaptés au navigateur. Le mode casque VR historique est hors du périmètre de la version PC.
 - Les tests de `test/ambience.test.js` vérifient les fréquences, le double battement, la montée et la baisse de tension, les coupures et le mode muet.
-- Les tests de `test/rooms.test.js` chargent le GLB, le menu, les trois salles d’origine et plusieurs graines du complexe. Ils vérifient la portée et l’orientation des projecteurs, la réinitialisation de la lumière et de la brume entre les salles, le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
+- Les tests de `test/rooms.test.js` chargent le GLB, le menu, les trois salles d’origine et les sept chambres de plusieurs graines. Ils vérifient la portée et l’orientation des projecteurs, la réinitialisation de la lumière et de la brume entre les salles, le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
 
 ## Régénérer les données Unity
 

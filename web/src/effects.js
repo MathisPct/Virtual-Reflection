@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { spectrum } from './workshop.js'
+import { spectrum } from './chambers.js'
 import { up, matrix } from './space.js'
 
 function halo() {
@@ -161,21 +161,7 @@ export function decorate(room, optics, palette) {
         .set(result.lit.has(a) ? 0x23ffe6 : 0xff3009)
         .multiplyScalar(2)
     }
-    optics.circuits?.forEach(({ contacts, shuttle, combiner, deck, relay, machine }, i) => {
-      relay.band.uniforms.emission.value.set(
-        spectrum[machine.state.calibrated ? deck.workshop.target : deck.workshop.exposure],
-      )
-      const signal = result.signals[i]
-      const power = !i || result.open[i - 1]
-      for (const a of contacts)
-        a.indicator.uniforms.emission.value
-          .set(result.lit.has(a) ? 0x63ffe3 : 0x151721)
-          .multiplyScalar(2)
-      shuttle.indicator.uniforms.emission.value
-        .set(spectrum[power ? signal.channel : 0])
-        .multiplyScalar(1.8)
-      combiner.indicator.uniforms.emission.value.set(spectrum[signal.output]).multiplyScalar(2)
-    })
+    optics.paint?.(result)
     palette.mats.Glowing.uniforms.emission.value
       .set(result.unlocked ? 0x64ffea : 0x91ffe9)
       .multiplyScalar(result.unlocked ? 3.7 : 2.85)
@@ -210,6 +196,7 @@ export function decorate(room, optics, palette) {
   const doors = [...(optics.gates || []), exit]
   for (const door of doors) door.opening = 0
   function tick(dt) {
+    optics.animate?.(dt)
     for (const a of doors) {
       a.opening = T.MathUtils.clamp(a.opening + dt * (a.open ? 1 : -1) * 0.92, 0, 1)
       a.door.matrix.elements[13] = a.closed + a.height * T.MathUtils.smoothstep(a.opening, 0, 1)
@@ -218,6 +205,6 @@ export function decorate(room, optics, palette) {
   }
   room.refresh = refresh
   room.tickDoor = tick
-  room.doorMoving = () => doors.some((a) => a.opening !== Number(a.open))
+  room.doorMoving = () => doors.some((a) => a.opening !== Number(a.open)) || !!optics.moving?.()
   refresh()
 }

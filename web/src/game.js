@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { buildRoom, position, forward, matrix, up, vec } from './space.js'
 import { createOptics } from './optics.js'
-import { complexOptics } from './complex-optics.js'
+import { chamberOptics } from './chamber-optics.js'
 import { decorate } from './effects.js'
 
 const { clamp, degToRad, lerp, smootherstep } = T.MathUtils
@@ -50,7 +50,7 @@ export function attachRoom(level, number, models, palette, options) {
   const room = buildRoom(level, models, palette)
   const { scene, camera, actors, shared } = room
   const physics = level.plan
-    ? complexOptics(level.plan, actors)
+    ? chamberOptics(level.plan, actors)
     : createOptics(level, models, actors)
   decorate(room, physics, palette)
   const anchors = actors.filter((a) => ['camera', 'spawn', 'cabin'].includes(a.type))
@@ -92,7 +92,8 @@ export function attachRoom(level, number, models, palette, options) {
     a.initial = a.root.position.clone()
     a.initialAngle = a.rotor.rotation.y
     a.bounds = new T.Box3()
-    if (level.plan && controls.includes(a))
+    if (level.plan && a.type === 'rack') a.bounds.setFromObject(a.root)
+    else if (level.plan && controls.includes(a))
       a.bounds.setFromCenterAndSize(a.center, vec(2.2, 1.9, 2.2))
     else if (controls.includes(a)) a.bounds.setFromObject(a.root)
     else a.bounds.setFromCenterAndSize(a.center, vec(1.25, 1.65, 1.25))
@@ -212,11 +213,17 @@ export function attachRoom(level, number, models, palette, options) {
   function change(dx, dz, angle) {
     if (!selected || flight) return
     const a = selected
-    if (a.stepped || (a.slide && (dx || dz))) {
-      physics.step(a, Math.sign(dx || dz), Math.sign(angle))
+    if (a.slide && (dx || dz)) {
+      // Follow the arrow that points the same way as the rail on screen.
+      const f = camera.getWorldDirection(vec())
+      f.y = 0
+      f.normalize()
+      const right = vec().crossVectors(f, up)
+      const along = dx * a.axis.dot(right) + dz * a.axis.dot(f)
+      physics.step(a, Math.abs(along) > 0.2 ? Math.sign(along) : Math.sign(dx || dz))
       const previous = room.result
       options.update(room.refresh(), previous)
-      if (!a.slide || !angle) return
+      if (!angle) return
     }
     let changed = false
     if (angle && a.rotatable) {

@@ -1,0 +1,160 @@
+import { MathUtils } from 'three'
+import { vec } from './space.js'
+import { simulate, beamHeight, spectrum, capacity } from './chambers.js'
+
+const cyan = 0x23ffe6,
+  alarm = 0xff2a12,
+  idle = 0x151721
+
+// Connects the authored chamber to its Three.js actors. Rotations are read
+// from the rotors, rails and filter racks keep a discrete stop.
+export function chamberOptics(plan, actors) {
+  const parts = plan.items.map((item) => ({ item, actor: actors.find((a) => a.key === item.id) }))
+  const of = (kind) => parts.filter((p) => p.item.kind === kind).map((p) => p.actor)
+  const mirrors = [...of('mirror'), ...of('splitter')]
+  const receivers = of('receiver')
+  const shutters = of('shutter')
+  const required = receivers
+  const stops = new Map()
+  for (const { item, actor } of parts) {
+    if (item.rail || item.kind === 'rack') {
+      stops.set(actor, item.stop)
+      actor.stop = item.stop
+      actor.stops = item.rail ? item.rail.stops.length : item.panes.length
+    }
+  }
+  let latched = new Set()
+
+  function state() {
+    const s = {}
+    for (const { item, actor } of parts) {
+      const entry = {}
+      if (item.rotatable) entry.angle = -MathUtils.radToDeg(actor.rotor.rotation.y)
+      if (stops.has(actor)) entry.stop = stops.get(actor)
+      s[item.id] = entry
+    }
+    return s
+  }
+
+  function place(actor) {
+    const item = actor.item
+    const stop = stops.get(actor)
+    const [x, z] = item.at
+    const offset = offsets(actor)[stop]
+    const p = vec(x, beamHeight, z).addScaledVector(actor.axis, offset)
+    actor.root.position.copy(p)
+    actor.center.copy(p)
+    actor.root.updateMatrixWorld(true)
+    if (item.kind === 'rack') actor.bounds?.setFromObject(actor.root)
+    else actor.bounds?.setFromCenterAndSize(p, vec(2.2, 1.9, 2.2))
+  }
+
+  // Rails and racks move one stop at a time, towards +axis for a positive move.
+  function offsets(actor) {
+    const item = actor.item
+    if (item.rail) return item.rail.stops
+    return item.panes.map((_, k) => ((item.panes.length - 1) / 2 - k) * 2.4)
+  }
+  function step(actor, move) {
+    if (!stops.has(actor) || !move) return
+    const list = offsets(actor)
+    const now = list[stops.get(actor)]
+    let next = -1
+    list.forEach((o, i) => {
+      if ((o - now) * move > 1e-6 && (next < 0 || Math.abs(o - now) < Math.abs(list[next] - now)))
+        next = i
+    })
+    if (next < 0) return
+    stops.set(actor, next)
+    actor.stop = next
+    place(actor)
+  }
+
+  function update() {
+    const sim = simulate(plan, state(), latched)
+    latched = sim.latched
+    const paths = sim.paths.map((p) => p.points.map(([x, z]) => vec(x, beamHeight, z)))
+    const actorOf = (item) => parts.find((p) => p.item === item)?.actor
+    const lit = new Set()
+    for (const item of sim.touched) {
+      if (['mirror', 'splitter', 'rack'].includes(item.kind)) lit.add(actorOf(item))
+    }
+    const satisfied = new Set([...sim.satisfied].map(actorOf))
+    for (const a of satisfied) lit.add(a)
+    return {
+      paths,
+      colors: sim.paths.map((p) => p.color),
+      points: paths.flat(),
+      lit,
+      satisfied,
+      progress: satisfied.size,
+      latched: new Set(latched),
+      sim,
+      unlocked: sim.solved,
+    }
+  }
+
+  const emission = (a, color, scale = 2) =>
+    a.indicator.uniforms.emission.value.set(color).multiplyScalar(scale)
+  // Receivers show what they currently get, transformers their output and
+  // the number of beams entering them.
+  function paint(result) {
+    const { sim } = result
+    for (const { item, actor } of parts) {
+      const hit = sim.hits.get(item)
+      if (item.kind === 'receiver') {
+        if (result.satisfied.has(actor)) emission(actor, cyan)
+        else if (hit?.color) emission(actor, spectrum[hit.color], 0.9)
+        else emission(actor, alarm, 0.7)
+        const lamp = actor.lamps?.[0]
+        if (lamp)
+          lamp.uniforms.emission.value
+            .set(latched.has(item.latch) ? cyan : 0x4a2a10)
+            .multiplyScalar(2)
+      } else if (item.kind === 'fusion') {
+        const count = hit?.count ?? 0
+        const saturated = count > capacity
+        const out = sim.outputs.get(item) ?? 0
+        emission(actor, saturated ? alarm : out ? spectrum[out] : idle, saturated ? 2.4 : 2)
+        actor.lamps?.forEach((lamp, i) =>
+          lamp.uniforms.emission.value
+            .set(saturated ? alarm : count > i ? 0xfff6ea : idle)
+            .multiplyScalar(saturated ? 2.6 : 2),
+        )
+      } else if (item.kind === 'prism')
+        emission(actor, hit?.color ? spectrum[hit.color] : idle, 1.4)
+      else if (item.kind === 'rack') emission(actor, spectrum[item.panes[stops.get(actor)]], 2)
+      else if (item.kind === 'shutter') {
+        const open = latched.has(item.latch)
+        actor.lamps?.forEach((lamp) =>
+          lamp.uniforms.emission.value.set(open ? cyan : alarm).multiplyScalar(1.6),
+        )
+      }
+    }
+  }
+
+  // Shutters sink into the floor after their latch.
+  for (const a of shutters) a.opening = 0
+  function animate(dt) {
+    for (const a of shutters) {
+      const target = latched.has(a.item.latch) ? 1 : 0
+      a.opening = MathUtils.clamp(a.opening + (target ? dt : -dt) * 0.8, 0, 1)
+      a.root.position.y = a.center.y - 2.95 * MathUtils.smoothstep(a.opening, 0, 1)
+    }
+  }
+  const moving = () => shutters.some((a) => a.opening !== (latched.has(a.item.latch) ? 1 : 0))
+
+  return {
+    plan,
+    mirrors,
+    receivers,
+    receiver: receivers.at(-1),
+    required,
+    update,
+    step,
+    paint,
+    animate,
+    moving,
+    parts,
+  }
+}

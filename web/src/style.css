@@ -713,12 +713,30 @@ body[data-mode='end'] header {
   margin: -8px -18px -8px -9px;
   pointer-events: none;
 }
-#sensors i.contact {
+#sensors i.goal {
   transform: none;
-  border-width: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  width: 12px;
+  height: 12px;
 }
-#sensors:has(.contact) {
-  gap: 6px;
+#sensors i.goal.latch {
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.86);
+}
+#sensors i.goal.lit {
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+.chambers {
+  margin: 14px auto 4px;
+}
+.chambers button:disabled {
+  opacity: 0.35;
+}
+.chambers button.current {
+  outline: 2px solid #ffc07c;
+  outline-offset: 2px;
 }
 .pad.linear {
   display: flex;
@@ -727,25 +745,7 @@ body[data-mode='end'] header {
 .pad.linear :is(button:first-child, button:nth-child(3)) {
   display: none;
 }
-#difficulty {
-  font:
-    16px Chakra,
-    sans-serif;
-  color: #fff1d9;
-  background: #201009;
-  padding: 8px;
-  border: 1px solid #ffc07c;
-  margin: 12px auto;
-  display: block;
-}
 @media (max-width: 560px) {
-  #sensors:has(.contact) {
-    gap: 4px;
-  }
-  #sensors:has(.contact) i {
-    width: 8px;
-    height: 8px;
-  }
   #status:has(#circuit:not([hidden])) {
     width: calc(100vw - 165px);
     box-sizing: content-box;
@@ -759,10 +759,7 @@ body[data-mode='end'] header {
     padding: 0 10px;
   }
 }
-/* The complex has a taller status display and a second action at the exit. */
-#hud:has(#another:not([hidden])) #hint {
-  display: none;
-}
+/* The chambers have a taller status display. */
 body:has(#signal:not([hidden])) #hud:has(#panel:not([hidden])) #hint {
   top: auto;
   bottom: calc(var(--foot) + 128px);

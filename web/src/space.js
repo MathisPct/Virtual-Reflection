@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { spectrum } from './workshop.js'
+import { spectrum } from './chambers.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 export const vec = (...a) => new T.Vector3(...a)
@@ -48,11 +48,20 @@ export function buildRoom(level, models, palette) {
     actors = [],
     clusters = []
   const pieces = (list, actor) => {
-    for (const [name, m, label] of list) {
+    for (const [name, m, label, fixed] of list) {
       if (label === 'ExitCollider') continue
       for (const { geo, material } of models[name]) {
         let mat = mats[name] || mats[material] || mats.High_tech
         if (level.plan && mats[label]) mat = mats[label]
+        if (level.plan && label?.startsWith('Tint')) {
+          if (!colors.has(label))
+            colors.set(label, palette.tint?.(spectrum[Number(label.slice(4))]) ?? mats.Glass)
+          mat = colors.get(label)
+        }
+        if (level.plan && label?.startsWith('Lamp')) {
+          actor.lamps ??= []
+          mat = actor.lamps[Number(label.slice(4))] ??= shader(null, 0, 0, 0x151721)
+        }
         if (level.plan && label?.startsWith('RGB')) {
           const value = spectrum[Number(label.slice(3))]
           if (actor?.type === 'receiver') {
@@ -75,10 +84,11 @@ export function buildRoom(level, models, palette) {
           obj.name = name
           obj.userData.owner = actor
           const pivot =
-            name === 'Triangle' ||
-            name === 'tige_miroir' ||
-            label === 'Tube Canon' ||
-            (['mirror', 'prism', 'shuttle'].includes(actor.type) && label)
+            !fixed &&
+            (name === 'Triangle' ||
+              name === 'tige_miroir' ||
+              label === 'Tube Canon' ||
+              (level.plan && ['mirror', 'splitter', 'emitter'].includes(actor.type)))
               ? actor.rotor
               : actor.root
           obj.matrix

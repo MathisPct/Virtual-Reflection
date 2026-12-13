@@ -199,5 +199,30 @@ export async function makeMaterials() {
       depthWrite: false,
     }),
   }
-  return { mats, shader, shared, lightRoom: (level, models) => lightRoom(level, shared, models) }
+  // Tinted filter panes: coloured glass that stays readable through the haze.
+  const tint = (color) =>
+    new T.ShaderMaterial({
+      vertexShader: vertex,
+      fragmentShader: /* glsl */ `
+        varying vec3 wp,norm;
+        uniform vec3 tint;
+        uniform float power;
+        void main(){
+          vec3 n=normalize(norm);
+          vec3 eye=normalize(cameraPosition-wp);
+          float rim=pow(1.-clamp(abs(dot(n,eye)),0.,1.),2.);
+          gl_FragColor=vec4(tint*(.55+rim*1.2)*power,.34+rim*.4);
+        }`,
+      uniforms: { power: shared.power, tint: { value: new T.Color(color).convertSRGBToLinear() } },
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+    })
+  return {
+    mats,
+    shader,
+    shared,
+    tint,
+    lightRoom: (level, models) => lightRoom(level, shared, models),
+  }
 }

@@ -44,32 +44,34 @@ Or from the command line:
 
 The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** movement keys line up naturally on both AZERTY and QWERTY keyboards.
 
-## Level 4 · The optical workshop
+## Level 4 · Seven test chambers
 
-Leave level 3 or choose **4** in the level menu. Look for suspended cameras and select one in sight to travel to it. Look up inside the shaft. Pause lets you retrace your steps, return to the entrance or open the instructions.
+Leave level 3 or choose **4** in the level menu. Level 4 is a sequence of seven chambers, each built around one idea. The idea is shown on entry, the goal stays under the chamber number, and the status bar shows the colours to deliver. Once every receiver is lit, the far door opens onto the next chamber.
 
-Each deck has two wings around a rotating RGB prism. In the rail bay, move the carriage with the left and right arrows. Rotate it to aim at either bank. Rotate the prism to change the colour sent down the rail. Use **A/Q** and **E** or right drag for rotation, and Shift for fine mirror adjustments.
+The same rules apply everywhere:
 
-1. Match the first socket to power a lift in the mirror wing. The bars above each socket show its place in the sequence.
-2. When **Étalonnage** appears, keep the lift powered and align the mirrors across the hall. Some mirrors slide along a short rail. The receiver remembers the first exposure, even after a timeout.
-3. Return to the carriage. Feed the intermediate relay if present. The last socket routes light back over the workshop. Combine the rail colour and the direct beam to latch the lift. Red and green make yellow, green and blue make cyan, red and blue make magenta.
-4. Keep the final mix powered and light the side receiver to open the shutter. Both decks must remain powered for the last mirror. Choose **Complexe suivant** to continue with a new seed at the same difficulty or **Sortir** to play the ending.
+- **Addition.** A transformer adds up to two beams and sends the sum out of its nozzle. Red and green make yellow, green and blue make cyan, red and blue make magenta, and two complementary colours make white. A third beam saturates it and turns it off.
+- **Subtraction.** A filter only lets through the colours it contains. Yellow and magenta share only red.
+- **Splitting.** A prism sends each primary out of the face of its colour. A half mirror both reflects and transmits a beam.
+- **Exactness.** A receiver only lights with its exact colour. A latch remembers its colour and opens the shutter wired to it.
 
-| Mode | Time between sockets | Calibration |
-| --- | --- | --- |
-| Libre | Unlimited | None |
-| Défi (default) | 30 seconds | Upper deck |
-| Expert | 15 seconds | Both decks |
+| Chamber | Idea |
+| --- | --- |
+| 1 · Fusion | Two primaries add up in a transformer. |
+| 2 · Complementary | A transformer accepts two beams. Make white and turn the decoy away. |
+| 3 · Decomposition | A prism splits white light. Send one primary alone and recombine the other two. |
+| 4 · Sharing | Slide a half mirror along its rail so one source feeds two transformers. |
+| 5 · Filters | Set three filter racks. The middle filter serves both beams. |
+| 6 · Memory | Light the latch to open the shutter, then remove a beam to avoid saturation. |
+| 7 · Spectrum | Light three receivers with a single white source. |
 
-The timer only runs after leaving a correct socket. Pause stops the clock. If the lift drops, power the first socket again. Mirror angles and rail positions are retained.
+The arrow keys step rail mirrors and filter racks. Mirrors and some emitters rotate with **A/Q** and **E** or right drag.
 
-### Seeds and implementation
+A seed permutes the primaries, mirrors the chamber and changes the starting angles, which gives twelve variants of each chamber with the same solution. Use **Pause → Graine** to enter a seed from 1 to 999999, return to a chamber already reached or copy a link. A URL ending in `?seed=42&salle=3` opens the third chamber of seed 42.
 
-Use **Pause → Graine** on the web or the Unity pause menu to launch a seed from 1 to 999999 at a chosen difficulty. A URL ending in `?seed=42&mode=1` starts Défi. Modes 0 and 2 select Libre and Expert. **Recommencer** keeps the current seed and mode. In the Unity editor, **Initial Seed** on the main camera sets the first layout, or 0 selects a random seed.
+[chambers.js](web/src/chambers.js) describes the chambers, simulates the light and solves each layout. [chamber-room.js](web/src/chamber-room.js) builds the rooms from the parts in [chamber-parts.js](web/src/chamber-parts.js), and [chamber-optics.js](web/src/chamber-optics.js) connects reflections to indicators, shutters and doors. In `web/`, run `npm test` for the regular suite or `CHECK_CHAMBERS=1 npm test` to play 300 additional seeds by following the cameras in landscape and portrait.
 
-The [Unity prefabs](Assets/Prefabs/Complex) hold the meshes, colliders and indicator bindings. [WorkshopPart.cs](Assets/Scripts/Complex/WorkshopPart.cs) controls the visible parts. The [Three.js factories](web/src/complex-parts.js) build the same modules with shared geometry and materials. [Workshop.cs](Assets/Scripts/Complex/Workshop.cs) and [workshop.js](web/src/workshop.js) own colour routing, contact order, lift motion, memory and timing. Keep the xorshift32 draw order in [ComplexPlan.cs](Assets/Scripts/Complex/ComplexPlan.cs) and [complex.js](web/src/complex.js) synchronized.
-
-**Tools → Virtual Reflection → Check level 4** exercises 10,000 seeds without loading the scene. In `web/`, run `npm test` for the regular suite or `CHECK_COMPLEX=1 npm test` to navigate 10,000 additional layouts using the projected camera targets.
+The Unity project has not been updated yet: its level 4 is still the previous optical workshop ([Assets/Scripts/Complex](Assets/Scripts/Complex)).
 
 ## Digital transit (teleportation)
 

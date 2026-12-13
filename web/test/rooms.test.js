@@ -4,9 +4,19 @@ import { readFileSync } from 'node:fs'
 import { MeshBasicMaterial, Vector3, Vector4, Color, Texture, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { forward, modelLibrary, vec } from '../src/space.js'
-import { generateComplex } from '../src/complex-room.js'
-import { nextSeed, workshop, primary, mix } from '../src/workshop.js'
-import { complexPlan } from '../src/complex.js'
+import { generateChamber } from '../src/chamber-room.js'
+import {
+  chamberPlan,
+  designs,
+  simulate,
+  solve,
+  bounce,
+  permute,
+  R,
+  G,
+  B,
+  W,
+} from '../src/chambers.js'
 import { fixtureGrid } from '../src/lighting.js'
 import { makeMaterials } from '../src/materials.js'
 import { makeMenu } from '../src/menu.js'
@@ -423,194 +433,245 @@ test('Unity menu keeps the projected panel aligned after a screen rotation', () 
   }
 })
 
-test('Complex seeds reproduce the route, count, camera offsets and starting angles', () => {
-  for (const seed of [0, -1, 1000000, '42x', 2.5]) assert.throws(() => complexPlan(seed))
-  // Kept in sync with the Unity editor check.
+// A tiny room for the optical rules: one row of parts along z = 0.
+function bench(items) {
+  return { length: 40, half: 9, items: items.map((i) => ({ rotatable: false, ...i })) }
+}
+const emit = (id, x, z, color, angle) => ({ id, kind: 'emitter', at: [x, z], color, angle })
+
+test('Light adds in transformers, saturates above two beams and filters subtract', () => {
+  const fusion = { id: 'f', kind: 'fusion', at: [10, 0], out: 0 }
+  const target = { id: 'x', kind: 'receiver', at: [30, 0], facing: 0, color: R | G }
+  const two = bench([emit('a', 2, 0, R, 0), emit('b', 10, -6, G, 90), fusion, target])
+  let r = simulate(two)
+  assert.equal(r.outputs.get(two.items[2]), R | G)
+  assert.ok(r.solved)
+  const three = bench([...two.items, emit('c', 10, 6, B, -90)])
+  r = simulate(three)
+  assert.equal(r.hits.get(three.items[2]).count, 3)
+  assert.equal(r.outputs.get(three.items[2]), 0)
+  assert.ok(!r.solved)
+  // Complementary colours give white with only two beams.
+  const white = bench([
+    emit('a', 2, 0, R | G, 0),
+    emit('b', 10, -6, B, 90),
+    fusion,
+    { ...target, color: W },
+  ])
+  assert.ok(simulate(white).solved)
+  // Yellow and magenta filters only share red.
+  const filtered = bench([
+    emit('w', 2, 0, W, 0),
+    { id: 'k', kind: 'rack', at: [8, 0], axis: [0, 1], angle: 90, panes: [R | G, R | B], stop: 0 },
+    { id: 'j', kind: 'filter', at: [14, 0], angle: 90, color: R | B },
+    { ...target, color: R },
+  ])
+  r = simulate(filtered)
+  assert.ok(r.solved)
   assert.deepEqual(
-    complexPlan(42).mirrors.map((m) => m.angle),
-    [9, -10, -10, -107, -69, 102],
+    r.paths.map((p) => p.color),
+    [W, R | G, R],
   )
-  assert.deepEqual(complexPlan(4321), complexPlan(4321))
-  assert.notDeepEqual(complexPlan(42), complexPlan(43))
-  assert.deepEqual(
-    new Set(Array.from({ length: 50 }, (_, i) => complexPlan(i + 1).mirrors.length)),
-    new Set([5, 6, 7]),
-  )
+  assert.ok(!simulate(filtered, { k: { stop: 1 } }).solved)
+  assert.equal(permute(R | G, [B, R, G]), B | R)
 })
 
-test('RGB, calibration, timed loss, retry and permanent lock', () => {
-  assert.deepEqual([0, 1, 2].map(mix), [5, 3, 6])
-  assert.equal(nextSeed(999999), 7919)
-  assert.throws(() => complexPlan(12, 3))
-  for (const mode of [0, 1, 2]) {
-    const spec = complexPlan(42, mode).decks[1].workshop
-    const machine = workshop(spec),
-      { state } = machine
-    function aim(index) {
-      const c = spec.contacts[index]
-      state.slot = c.slot
-      state.bank = c.bank
-      state.phase = [0, 1, 2].find((i) => [primary(i), mix(i)].includes(c.color))
-      return machine.resolve(true)
+test('Prisms split by face, splitters share a beam and latches open shutters', () => {
+  const prism = { id: 'p', kind: 'prism', at: [8, 0], faces: { [R]: -90, [G]: 0, [B]: 90 } }
+  const split = bench([
+    emit('w', 2, 0, W, 0),
+    prism,
+    { id: 'xr', kind: 'receiver', at: [8, -6], facing: -90, color: R },
+    { id: 'xg', kind: 'receiver', at: [20, 0], facing: 0, color: G },
+    { id: 'xb', kind: 'receiver', at: [8, 6], facing: 90, color: B },
+  ])
+  assert.ok(simulate(split).solved)
+  const share = bench([
+    emit('b', 2, 0, B, 0),
+    { id: 's', kind: 'splitter', at: [10, 0], angle: bounce(0, 90) },
+    { id: 'x1', kind: 'receiver', at: [20, 0], facing: 0, color: B },
+    { id: 'x2', kind: 'receiver', at: [10, 6], facing: 90, color: B },
+  ])
+  assert.ok(simulate(share).solved)
+  const memory = bench([
+    emit('r', 2, 0, R, 0),
+    { id: 'm', kind: 'mirror', at: [10, 0], angle: bounce(0, -90) },
+    { id: 'l', kind: 'receiver', at: [10, -6], facing: -90, color: R, latch: 'v' },
+    emit('g', 20, 6, G, -90),
+    { id: 'v', kind: 'shutter', from: [19, 2], to: [21, 2], at: [20, 2], latch: 'v' },
+    { id: 'x', kind: 'receiver', at: [20, -6], facing: -90, color: G },
+  ])
+  let r = simulate(memory)
+  assert.ok(r.latched.has('v'))
+  assert.ok(r.solved)
+  // Once remembered, the latch stays lit after the beam leaves it.
+  r = simulate(memory, { m: { angle: 0 } }, r.latched)
+  assert.ok(r.solved)
+  assert.ok(!simulate(memory, { m: { angle: 0 } }).solved)
+})
+
+test('Chamber seeds reproduce colours, mirroring and starting angles', () => {
+  for (const seed of [0, -1, 1000000, '42x', 2.5]) assert.throws(() => chamberPlan(seed, 0))
+  assert.throws(() => chamberPlan(1, designs.length))
+  assert.equal(designs.length, 7)
+  assert.deepEqual(chamberPlan(4321, 3), chamberPlan(4321, 3))
+  assert.notDeepEqual(chamberPlan(42, 0), chamberPlan(43, 0))
+  const variants = new Set()
+  for (let seed = 1; seed <= 200; seed++) {
+    for (let i = 0; i < designs.length; i++) {
+      const plan = chamberPlan(seed, i)
+      variants.add(plan.order.join() + plan.flip)
+      assert.ok(!simulate(plan).solved, 'seed ' + seed + ' chamber ' + (i + 1) + ' at start')
+      assert.ok(solve(plan).result.solved, 'seed ' + seed + ' chamber ' + (i + 1))
     }
-    assert.ok(!aim(spec.contacts.length - 1).powered)
-    assert.equal(state.stage, 0)
-    aim(0)
-    machine.tick(120)
-    assert.equal(state.height, 1)
-    assert.equal(state.remaining, [0, 30, 15][mode])
-    if (spec.exposure) {
-      aim(1)
-      assert.equal(state.stage, 1)
-      aim(0)
-      machine.expose(true, spec.target)
-      assert.ok(!state.calibrated)
-      machine.expose(true, spec.exposure)
-      assert.ok(state.calibrated)
-    }
-    state.bank *= -1
-    machine.resolve(true)
-    machine.tick(60)
-    assert.equal(state.height, mode ? 0 : 1)
-    assert.equal(state.stage, mode ? 0 : 1)
-    for (let i = 0; i < spec.contacts.length; i++) aim(i)
-    machine.tick(2)
-    assert.ok(machine.locked())
-    assert.equal(state.height, 1)
-    state.phase = (state.phase + 1) % 3
-    assert.ok(!machine.resolve(true).powered)
-    machine.tick(60)
-    assert.equal(state.height, 1)
-    assert.ok(aim(spec.contacts.length - 1).powered)
-    assert.ok(!machine.resolve(false).powered)
   }
+  assert.equal(variants.size, 12)
 })
 
-test('Complex cameras, split beams, intermediate shutters, relocking and exit', (t) => {
+// Navigate like a player: teleport to cameras seen from the current one,
+// select each part through its marker and apply the authored moves.
+function playChamber(seed, index, width, height) {
+  globalThis.innerWidth = width
+  globalThis.innerHeight = height
+  const level = generateChamber(seed, index, models)
+  let exits = 0
+  const room = attachRoom(level, 4, models, makePalette(), {
+    portrait: width < height,
+    selection() {},
+    transit() {},
+    calm: () => true,
+    update() {},
+    next() {
+      exits++
+    },
+  })
+  room.camera.aspect = width / height
+  room.tick(0.01)
+  const where = 'seed ' + seed + ', chamber ' + (index + 1) + ', ' + width + '×' + height
+  assert.equal(room.result.unlocked, false, where)
+  const go = (anchor) => {
+    room.teleport(anchor)
+    room.tick(0.01)
+  }
+  // Every camera can be reached by sight from the entrance.
+  const seen = new Set([room.spawn])
+  const queue = [room.spawn]
+  const sees = new Map()
+  while (queue.length) {
+    const from = queue.shift()
+    go(from)
+    for (const to of room.anchors) {
+      if (to === from) continue
+      const p = lookAt(room, to)
+      if (!p || room.pick(p.x, p.y) !== to) continue
+      if (!seen.has(to)) {
+        seen.add(to)
+        queue.push(to)
+      }
+    }
+    sees.set(
+      from,
+      room.targets.filter((a) => a !== from && lookAt(room, a)),
+    )
+  }
+  assert.equal(seen.size, room.anchors.length, where + ': unreachable camera')
+  for (const control of room.controls)
+    assert.ok(
+      [...sees.values()].some((list) => list.includes(control)),
+      where + ': ' + control.key + ' is never visible',
+    )
+  for (const [key, value] of level.plan.solution) {
+    const actor = room.controls.find((a) => a.key === key)
+    const from = [...sees].find(([, list]) => list.includes(actor))[0]
+    go(from)
+    assert.ok(lookAt(room, actor), where + ': ' + key)
+    room.clicked(actor)
+    assert.equal(room.selected, actor, where + ': select ' + key)
+    if (typeof value === 'number') {
+      const now = -(actor.rotor.rotation.y * 180) / Math.PI
+      room.change(0, 0, value - now)
+    } else {
+      for (let i = 0; i < 6 && actor.stop !== value.stop; i++) {
+        const before = actor.stop
+        room.change(1, 0, 0)
+        if (
+          Math.abs(actor.stop - value.stop) > Math.abs(before - value.stop) ||
+          actor.stop === before
+        ) {
+          room.change(-1, 0, 0)
+          if (actor.stop === before) room.change(-1, 0, 0)
+        }
+      }
+      assert.equal(actor.stop, value.stop, where + ': rail ' + key)
+    }
+    room.select(null)
+  }
+  assert.equal(room.result.unlocked, true, where + ': solved')
+  room.tick(2)
+  assert.equal(room.exit.opening, 1)
+  const door = [...sees.keys()].find((a) => {
+    go(a)
+    const p = lookAt(room, room.exit)
+    return p && room.pick(p.x, p.y) === room.exit
+  })
+  assert.ok(door, where + ': exit door is never visible')
+  room.clicked(room.exit)
+  room.tick(2)
+  assert.equal(exits, 1, where)
+  return room
+}
+
+test('Every chamber is solved by following visible cameras, in landscape and portrait', (t) => {
   t.after(() => {
     delete globalThis.innerWidth
     delete globalThis.innerHeight
   })
-  globalThis.innerWidth = 390
-  globalThis.innerHeight = 844
-  const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 12, 42, 123456, 966119, 999999]
-  if (process.env.CHECK_COMPLEX)
-    for (let i = 1; i <= 10000; i++) seeds.push(((i * 7919) % 999999) + 1)
-  for (const seed of seeds) {
-    const level = generateComplex(seed, models, seed % 3)
-    let exits = 0
-    const room = attachRoom(level, 4, models, makePalette(), {
-      portrait: true,
-      selection() {},
-      transit() {},
-      calm: () => true,
-      update() {},
-      next() {
-        exits++
-      },
-    })
-    room.camera.aspect = innerWidth / innerHeight
-    room.tick(0.01)
-    assert.deepEqual(room.result.open, [false, false])
-    assert.deepEqual(new Set(room.result.colors), new Set([1, 2, 4, 7]))
-    assert.equal(room.result.unlocked, false)
-    const { mirrors, gates } = room.physics
-    assert.ok(!room.result.lit.has(mirrors[0]))
-    assert.equal(room.result.paths.at(-1).at(-1).x, gates[0].center.x)
-    assert.deepEqual(room.result.paths[0][1], room.result.paths[1][0])
-    const visit = (target) => {
-      const p = lookAt(room, target)
-      const step = 'seed ' + seed + ', camera ' + room.active.id + ' to ' + target.type + target.id
-      assert.ok(p && room.pick(p.x, p.y) === target, step)
-      room.clicked(target)
-      room.tick(1.5)
-      assert.ok((target.rotatable ? room.selected : room.active) === target, step)
+  const seeds = [1, 2, 3, 7, 42, 123456, 999999]
+  if (process.env.CHECK_CHAMBERS)
+    for (let i = 1; i <= 300; i++) seeds.push(((i * 7919) % 999999) + 1)
+  for (const seed of seeds)
+    for (let index = 0; index < designs.length; index++) {
+      playChamber(seed, index, 1280, 720)
+      playChamber(seed, index, 390, 844)
     }
-    let cameraIndex = 0,
-      mirrorIndex = 0
-    const solveMirror = () => {
-      const mirror = mirrors[mirrorIndex]
-      const m = level.plan.mirrors[mirrorIndex++]
-      visit(mirror)
-      if (m.slide) room.change(-m.slide.offset, 0, 0)
-      room.change(0, 0, m.solution - m.angle)
-      room.tick(1.5)
-      assert.ok(room.result.lit.has(mirror), 'seed ' + seed + ' mirror ' + mirrorIndex)
-    }
-    for (const deck of level.plan.decks) {
-      const fork = ++cameraIndex
-      visit(room.anchors[fork])
-      const { machine, shuttle, prism } = room.physics.circuits[deck.floor]
-      const { state } = machine
-      const gallery = room.anchors[++cameraIndex]
-      const high = room.anchors[++cameraIndex]
-      const last = cameraIndex + deck.route.length - 2
-      const beyond = room.anchors[last + 1]
-      assert.equal(lookAt(room, beyond), null)
-      room.clicked(beyond)
-      assert.equal(room.active.id, fork)
-      function tuneWing() {
-        visit(room.anchors[fork])
-        const first = cameraIndex + 1
-        while (cameraIndex < last) {
-          visit(room.anchors[++cameraIndex])
-          solveMirror()
-        }
-        for (let i = last - 1; i >= first; i--) visit(room.anchors[i])
-        visit(room.anchors[fork])
-      }
-      visit(gallery)
-      for (const [index, c] of deck.workshop.contacts.entries()) {
-        visit(prism)
-        for (let i = 0; i < 3 && ![primary(state.phase), mix(state.phase)].includes(c.color); i++)
-          room.change(0, 0, 1)
-        visit(shuttle)
-        for (let i = 0; i < 2 && state.slot !== c.slot; i++) room.change(c.slot - state.slot, 0, 0)
-        if (state.bank !== c.bank) room.change(0, 0, 1)
-        room.tick(2)
-        assert.equal(state.stage, index + 1)
-        if (index === 0 && deck.workshop.exposure) {
-          assert.ok(!state.calibrated)
-          tuneWing()
-          assert.ok(state.calibrated)
-          visit(gallery)
-        }
-      }
-      assert.ok(machine.locked())
-      visit(high)
-      if (!deck.workshop.exposure) tuneWing()
-      else visit(room.anchors[fork])
-      assert.deepEqual(room.result.open, [true, deck.floor === 1])
-      visit(room.anchors[++cameraIndex])
-      if (deck.floor === 0) visit(room.anchors[++cameraIndex])
-    }
-    solveMirror()
-    assert.equal(room.result.unlocked, true)
-    assert.deepEqual(room.result.open, [true, true])
-    assert.ok(room.result.paths.some((path) => path.at(-1).y - path[0].y === 8))
-    assert.equal(room.result.colors.at(-1), level.plan.decks[1].workshop.contacts.at(-1).color)
-    const second = mirrors[level.plan.decks[0].mirrors.length]
-    room.select(second)
-    room.change(0, 0, 45)
-    assert.deepEqual(room.result.open, [true, false])
-    assert.equal(room.result.unlocked, false)
-    room.change(0, 0, -45)
-    room.tick(2)
-    for (const door of [...gates, room.exit]) assert.equal(door.opening, 1)
-    room.select(mirrors[0])
-    room.change(0, 0, 45)
-    assert.equal(room.result.unlocked, false)
-    assert.deepEqual(room.result.open, [false, false])
-    room.tick(2)
-    for (const door of [...gates, room.exit]) assert.equal(door.opening, 0)
-    room.teleport(room.exit)
-    assert.equal(room.travelling, false)
-    room.change(0, 0, -45)
-    room.tick(2)
-    const door = lookAt(room, room.exit)
-    assert.ok(door && room.pick(door.x, door.y) === room.exit)
-    room.clicked(room.exit)
-    room.tick(0.02)
-    assert.equal(exits, 1)
+})
+
+test('Shutters sink after the latch and saturation turns a transformer off in the room', (t) => {
+  t.after(() => {
+    delete globalThis.innerWidth
+    delete globalThis.innerHeight
+  })
+  const room = playChamber(
+    5,
+    designs.findIndex((d) => d.key === 'memory'),
+    1280,
+    720,
+  )
+  const shutter = room.actors.find((a) => a.type === 'shutter')
+  assert.equal(shutter.opening, 1)
+  assert.ok(shutter.root.position.y < -1)
+  const level = generateChamber(5, 1, models)
+  globalThis.innerWidth = 1280
+  globalThis.innerHeight = 720
+  const second = attachRoom(level, 4, models, makePalette(), {
+    selection() {},
+    transit() {},
+    calm: () => true,
+    update() {},
+    next() {},
+  })
+  second.tick(0.01)
+  const fusion = level.plan.items.find((i) => i.id === 'f2')
+  for (const id of ['m1', 'm2']) {
+    const a = second.controls.find((c) => c.key === id)
+    second.select(a)
+    second.change(
+      0,
+      0,
+      level.plan.items.find((i) => i.id === id).solve - -(a.rotor.rotation.y * 180) / Math.PI,
+    )
   }
+  assert.equal(second.result.sim.hits.get(fusion).count, 3)
+  assert.equal(second.result.sim.outputs.get(fusion), 0)
+  assert.equal(second.result.unlocked, false)
 })

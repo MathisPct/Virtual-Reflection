@@ -4,6 +4,8 @@ Ce portage reprend les trois salles de la version PC de Virtual Reflection. Il f
 
 ![Écran d’accueil dans Chromium](docs/accueil.jpg)
 
+[Voir l’accueil sur téléphone](docs/accueil-telephone.jpg) · [Voir le choix du niveau](docs/niveaux.jpg)
+
 ## Démarrage
 
 Depuis la racine du dépôt, avec Node.js 22.12 ou plus récent et npm installé, exécuter les commandes suivantes.
@@ -28,7 +30,7 @@ Le contenu de `web/dist/` se déploie sur un serveur HTTP statique, à la racine
 
 ## Jouer
 
-Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une salle. Guider le faisceau jusqu’au récepteur en activant simultanément les miroirs reliés à la porte. Les losanges représentent les miroirs obligatoires et le cercle représente le récepteur. Une fois les témoins allumés, utiliser **Sortir** ou sélectionner la porte ouverte.
+Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une salle. Le point d’interrogation en haut à droite ouvre les commandes du jeu. Guider le faisceau jusqu’au récepteur en activant simultanément les miroirs reliés à la porte. Les losanges représentent les miroirs obligatoires et le cercle représente le récepteur. Une fois les témoins allumés, utiliser **Sortir** ou sélectionner la porte ouverte.
 
 | Action | Clavier et souris | Tactile |
 | --- | --- | --- |
@@ -77,14 +79,15 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 
 ## Origine et adaptations
 
-- La base Unity est le commit `7a84a8d` de `port-3d`. Les fichiers `public/level1.json`, `level2.json` et `level3.json` reprennent les transformations des scènes et des prefabs actifs, les sources lumineuses, les capteurs, les points de vue et les contraintes de déplacement.
+- La base Unity est le commit `7a84a8d` de `port-3d`. Les fichiers `public/menu.json`, `public/level1.json`, `level2.json` et `level3.json` reprennent les transformations des scènes et des prefabs actifs, les sources lumineuses, les capteurs, les points de vue et les contraintes de déplacement.
+- Le menu reprend le décor de `Menu.unity`, les boutons orange et le fond à alvéoles de `Assets/Sprites`. Le panneau incurvé utilise `fond5` en paysage et la variante plus étroite `fond7` en portrait. Les libellés français restent accessibles au clavier et au toucher.
 - Le calcul des rebonds utilise les intersections horizontales avec les triangles des maillages. Il conserve les limites de 25 rebonds et de 50 unités par segment. Chaque changement de pose recalcule les témoins et la porte. Les collisions de déplacement et de sélection utilisent des volumes simplifiés.
 - La salle 2 comporte deux miroirs obligatoires et deux relais. Dans la salle 3, les trois miroirs sont fixes en translation. Le dernier miroir du trajet démarre décalé de 6° dans le navigateur, car les orientations importées envoient directement le rayon vers le récepteur.
 - Certains angles de caméra sont ajustés pour cadrer une cible. Le bouton de caméra fait défiler les points de vue, notamment quand un repère sort du champ en portrait.
 - Le rendu utilise des instances, une sélection de lumières, des textures WebP, un reflet d’environnement précalculé et des shaders spécifiques au Web. Le tracé du laser reste dynamique. Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
 - La cinématique recrée le recul de la caméra et la grille de 6 × 5 cellules. Les effets, les matériaux et les animations sont adaptés au navigateur. Le mode casque VR historique est hors du périmètre de la version PC.
 - Les tests de `test/ambience.test.js` vérifient les fréquences, le double battement, la montée et la baisse de tension, les coupures et le mode muet.
-- Les tests de `test/rooms.test.js` chargent le GLB et les trois scènes utilisés par le jeu. Ils vérifient les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
+- Les tests de `test/rooms.test.js` chargent le GLB, le menu et les trois salles du jeu. Ils vérifient le cadrage du panneau après rotation de l’écran, les rebonds, les solutions, les déplacements, le verrouillage, la téléportation, le mode à effets réduits et la visibilité des commandes en portrait.
 
 ## Régénérer les données Unity
 
@@ -95,4 +98,4 @@ python web/tools/levels.py
 blender -b --python web/tools/meshes.py
 ```
 
-Ces scripts ciblent les scènes et les identifiants de meshes de ce projet. Les six textures WebP proviennent des cartes de couleur et de normales T_10, T_20 et T_47 de `Assets/Ressources/Materials/Textures/ImportedTextures`. Les polices et les MP3 sont extraits de `Assets/fonts` et `Assets/Ressources/Sound`. Les images du menu et les six faces du reflet dans `public/probe/` sont des captures du rendu web.
+Ces scripts ciblent les scènes et les identifiants de meshes de ce projet. Les six textures WebP proviennent des cartes de couleur et de normales T_10, T_20 et T_47 de `Assets/Ressources/Materials/Textures/ImportedTextures`. Les polices et les MP3 sont extraits de `Assets/fonts` et `Assets/Ressources/Sound`. Les six faces du reflet dans `public/probe/` sont des captures du rendu web. Le répertoire `public/ui/` contient les fichiers `bouton3.png` et `boutoncarre2.png` d’origine et les conversions WebP des fonds `fond5.png` et `fond7.png`.

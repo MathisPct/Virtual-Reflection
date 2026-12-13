@@ -3,6 +3,7 @@ import { makeMaterials } from './materials.js'
 import { loadModels } from './space.js'
 import { attachRoom } from './game.js'
 import { screen } from './effects.js'
+import { loadMenu, makeMenu } from './menu.js'
 import { makeEnding } from './ending.js'
 import { Sound } from './audio.js'
 
@@ -26,6 +27,7 @@ let renderer,
   palette,
   models,
   levels,
+  menuAssets,
   fx,
   room,
   mode,
@@ -60,6 +62,7 @@ function setMode(m) {
   mode = m
   document.body.dataset.mode = m
   $('menu').replaceChildren()
+  $('menu').scrollTop = 0
   $('ending').hidden = true
   canvas.style.cursor = ''
   $('hint').classList.remove('show')
@@ -67,10 +70,10 @@ function setMode(m) {
   if (m === 'game' || m === 'end') sound.start()
   dirty = true
 }
-function action(text, fn, symbol = 'play', cls = 'action') {
+function action(text, fn, cls = 'action') {
   const b = document.createElement('button')
   b.className = cls
-  b.innerHTML = icon(symbol) + text
+  b.textContent = text
   b.onclick = fn
   $('menu').append(b)
   return b
@@ -97,7 +100,7 @@ function closeRoom() {
   })
   for (const g of geo) g.dispose()
   for (const m of mats) {
-    m.map?.dispose()
+    if (m.map !== menuAssets.wide && m.map !== menuAssets.compact) m.map?.dispose()
     m.dispose()
   }
   palette.shared.fog.value = 0.017
@@ -109,33 +112,31 @@ function closeRoom() {
 }
 function home() {
   setMode('home')
-  sound.enter('home')
-  closeRoom()
-  room = attachRoom(levels[0], 1, models, palette, callbacks)
-  room.physics.tower.rotor.rotation.y = -Math.PI * 0.5
-  room.refresh()
-  $('menu').innerHTML = '<h1>Virtual<span>Reflection</span></h1>'
-  action('Jouer', () => play(1), 'play', 'action primary')
-  action('Niveaux', choose, 'grid')
-  action('Comment jouer', help, 'help', 'sub')
+  if (!room?.fitMenu) {
+    sound.enter('home')
+    closeRoom()
+    room = makeMenu(menuAssets, models, palette, $('menu'))
+  }
+  $('menu').innerHTML = '<h1>Virtual Reflection</h1>'
+  action('Jouer', () => play(1), 'action primary')
+  action('Niveaux', choose)
   resize()
 }
 function choose() {
   setMode('levels')
-  $('menu').innerHTML = '<h2>Niveaux</h2><div class="levels"></div>'
-  ;['init', 's2', 's3'].forEach((image, i) => {
+  $('menu').innerHTML = '<h2>Choix du niveau</h2><div class="levels"></div>'
+  levels.forEach((_, i) => {
     const b = document.createElement('button')
-    b.innerHTML =
-      '<img alt="" src="./' +
-      image +
-      '.jpg"><span>Salle ' +
-      pad(i + 1) +
-      (solved & (1 << i) ? ' <b>✓</b>' : '') +
-      '</span>'
+    const done = solved & (1 << i)
+    b.textContent = i + 1
+    b.setAttribute('aria-label', 'Salle ' + (i + 1) + (done ? ' terminée' : ''))
+    b.classList.toggle('solved', !!done)
     b.onclick = () => play(i + 1)
     document.querySelector('.levels').append(b)
   })
-  action('Retour', home, 'back', 'sub')
+  const back = action('‹', home, 'back')
+  back.setAttribute('aria-label', 'Retour')
+  resize()
 }
 function help() {
   const back = mode === 'pause' ? pause : home
@@ -150,44 +151,31 @@ function help() {
       : '<p><b>Clavier</b> — ZQSD / WASD ou flèches pour déplacer, A / Q et E ou glisser avec le clic droit pour tourner. Maj ralentit. Échap ou L ouvre la pause.</p>') +
     '<p>Quand tous les témoins brillent, rejoins la <b>sortie</b>.</p>'
   previousMenu = back
-  action('Retour', back, 'back', 'sub')
+  action('Retour', back)
 }
 function pause() {
   if (mode === 'game' || mode === 'end') previousMode = mode
   setMode('pause')
   $('menu').innerHTML = '<h2>Pause</h2>'
-  action('Reprendre', resume, 'play', 'action primary')
+  action('Reprendre', resume, 'action primary')
   if (previousMode === 'game') {
-    action(
-      'Caméra précédente',
-      () => {
-        resume()
-        room.previous()
-      },
-      'back',
-    )
-    action(
-      'Retour au départ',
-      () => {
-        resume()
-        room.teleport(room.spawn)
-      },
-      'cam',
-    )
-    action('Recommencer', () => play(level), 'turn')
-    action('Comment jouer', help, 'help', 'sub')
+    action('Caméra précédente', () => {
+      resume()
+      room.previous()
+    })
+    action('Retour au départ', () => {
+      resume()
+      room.teleport(room.spawn)
+    })
+    action('Recommencer', () => play(level))
+    action('Comment jouer', help)
   }
-  const option = action(
-    'Effets réduits · ' + (calm ? 'oui' : 'non'),
-    () => {
-      calm = !calm
-      save('calm', calm)
-      option.innerHTML = icon('full') + 'Effets réduits · ' + (calm ? 'oui' : 'non')
-    },
-    'full',
-    'sub',
-  )
-  action('Menu principal', home, 'exit', 'sub')
+  const option = action('Effets réduits · ' + (calm ? 'oui' : 'non'), () => {
+    calm = !calm
+    save('calm', calm)
+    option.textContent = 'Effets réduits · ' + (calm ? 'oui' : 'non')
+  })
+  action('Menu principal', home)
 }
 function resume() {
   setMode(previousMode)
@@ -335,24 +323,9 @@ function resize() {
   renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false)
   fx.resize(canvas.width, canvas.height)
   room.camera.aspect = w / h
+  if (mode === 'home' || mode === 'levels') room.fitMenu()
   room.camera.updateProjectionMatrix()
   dirty = true
-}
-function hero() {
-  const cam = room.camera,
-    vertical = cam.aspect < 1
-  const sway = calm ? 0 : 0.055 * Math.sin(time * 0.23)
-  if (vertical) {
-    cam.position.set(2.03 + sway, 2.31, -10.43)
-    cam.lookAt(4.6, 1.08, -11.7)
-  } else {
-    cam.position.set(2.25 + sway, 2.46, -10.42)
-    cam.lookAt(5.1, 1.88, -13.68)
-  }
-  cam.rotateZ(0.068)
-  cam.fov = vertical ? 79 : Math.max(46, Math.min(69, 91 / cam.aspect))
-  cam.updateProjectionMatrix()
-  palette.shared.time.value = time
 }
 function control(dt, step = false) {
   if (!room.selected) return
@@ -374,6 +347,7 @@ function keyOn(code) {
   }
 }
 function bind() {
+  $('how').onclick = help
   $('pauseBtn').onclick = pause
   $('release').onclick = () => room.select(null)
   $('leave').onclick = () => room.teleport(room.exit)
@@ -507,7 +481,7 @@ function frame(now) {
   lastTime = now
   time += dt
   if (dirty) settlingFrames = 2
-  if (calm && !dirty && mode === 'home' && !settlingFrames) return
+  if (calm && !dirty && (mode === 'home' || mode === 'levels') && !settlingFrames) return
   let render = true
   if (mode === 'game' || mode === 'end') {
     if (mode === 'game') {
@@ -532,7 +506,7 @@ function frame(now) {
       (dirty || moving || room.travelling || Math.floor(time * 6) !== Math.floor((time - dt) * 6))
     )
       updateMarkers()
-  } else if (mode === 'home') hero()
+  } else if (mode === 'home' || mode === 'levels') room.idle(time, calm, sound.tick(dt).power)
   else if (!dirty) return
   if (!render && !settlingFrames) return
   if (dirty || room.travelling || room.doorMoving?.()) settlingFrames = 2
@@ -549,10 +523,11 @@ async function start() {
     antialias: false,
     powerPreference: 'high-performance',
   })
-  ;[models, palette, levels] = await Promise.all([
+  ;[models, palette, levels, menuAssets] = await Promise.all([
     loadModels(),
     makeMaterials(),
     Promise.all([1, 2, 3].map((i) => fetch('./level' + i + '.json').then((r) => r.json()))),
+    loadMenu(),
   ])
   fx = screen(renderer, palette.shared)
   bind()

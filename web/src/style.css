@@ -63,7 +63,7 @@ button {
     color 0.16s,
     border-color 0.16s;
 }
-button:active,
+body:is([data-mode='game'], [data-mode='end']) button:active,
 button.down {
   background: var(--aqua) !important;
   color: #001a20 !important;
@@ -95,33 +95,25 @@ svg {
   align-items: center;
   justify-content: center;
   gap: 26px;
-  background: #050c11;
+  background: #190e09;
   font: 600 12px Orbitron;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   text-align: center;
   padding: 30px;
 }
-#loading svg,
-.brand svg {
-  color: var(--aqua);
-  stroke: none;
-  width: 52px;
-  height: 44px;
-}
-#loading svg {
+#loading span {
+  color: #ffc075;
   animation: pulse 1.4s infinite alternate;
 }
 @keyframes pulse {
   to {
-    opacity: 0.26;
+    opacity: 0.42;
   }
 }
 #shade {
   pointer-events: none;
-  background:
-    linear-gradient(90deg, #010710fa 0%, #030d17d9 26%, #040c1647 59%, transparent 86%),
-    linear-gradient(0deg, #02081287, transparent 30%, transparent 68%, #00040c61);
+  background: radial-gradient(ellipse at center, transparent 40%, #19070021 70%, #07030285);
 }
 header {
   display: flex;
@@ -138,7 +130,6 @@ header {
 nav,
 .row,
 #rotate,
-.brand,
 #sensors {
   display: flex;
   align-items: center;
@@ -149,26 +140,162 @@ nav,
 #panel {
   pointer-events: auto;
 }
+.settings {
+  margin-left: auto;
+}
+#how {
+  display: none;
+}
+body[data-mode='home'] #how {
+  display: inline-flex;
+}
 .settings button {
   background: #040e18ae;
   border-radius: 50%;
   padding: 0;
 }
+
+/* Original holographic controls, centred above the curved Unity panel. */
+body:not(:is([data-mode='game'], [data-mode='end'])) .settings button {
+  background: #1c0c05a6;
+  color: #ffe2b7;
+  border-color: #ffbf7873;
+  border-radius: 0;
+  clip-path: polygon(16% 0, 100% 0, 100% 84%, 84% 100%, 0 100%, 0 16%);
+}
+body:not(:is([data-mode='game'], [data-mode='end'])) .settings button:is(:hover, :active) {
+  color: white !important;
+  background: #aa480a !important;
+}
 #menu {
   position: fixed;
-  left: 8vw;
   top: 50%;
-  transform: translateY(-46%);
-  max-width: 84vw;
-  max-height: calc(100% - var(--top) - 78px);
-  overflow: auto;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-  padding: 5px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(83vw, 146vh, 1420px);
+  aspect-ratio: 1532/769;
+  font-family: Orbitron, sans-serif;
+  color: #fff9eb;
+  text-shadow:
+    0 1px 3px #371200,
+    0 2px 9px #481d0a,
+    0 0 16px #ffae5366;
+  text-align: center;
+  container-type: inline-size;
 }
 h1,
-h2,
-.action,
+h2 {
+  margin: 0;
+  font:
+    500 4.65cqw/1.2 Orbitron,
+    sans-serif;
+}
+#menu button {
+  color: #fff9eb;
+  background: url('/ui/bouton3.png') center / 100% 100% no-repeat;
+  border: none;
+  border-radius: 0;
+  text-shadow:
+    0 1px 2px #411300,
+    0 0 6px #552301;
+  font:
+    500 2.8cqw/1.1 Orbitron,
+    sans-serif;
+  transition:
+    filter 0.12s,
+    scale 0.12s;
+  touch-action: manipulation;
+  padding: 0;
+}
+#menu button:is(:focus-visible, :hover) {
+  filter: brightness(1.2) drop-shadow(0 0 11px #ff8f2f88);
+}
+#menu button:active {
+  color: white !important;
+  filter: brightness(0.9);
+  scale: 0.98;
+}
+#menu button.back {
+  background-image: url('/ui/boutoncarre2.png');
+  font: 600 clamp(26px, 5cqw, 65px)/1 sans-serif;
+  width: 7.5%;
+  min-width: 44px;
+  aspect-ratio: 1;
+  position: absolute;
+  left: 13%;
+  top: 31%;
+}
+body:is([data-mode='home'], [data-mode='levels']) #menu :is(h1, h2, .action, .levels) {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  translate: -50% -50%;
+  white-space: nowrap;
+}
+body[data-mode='home'] #menu .action {
+  top: 70%;
+  width: 32%;
+  aspect-ratio: 160/30;
+}
+body[data-mode='home'] #menu .primary {
+  top: 47.4%;
+}
+body[data-mode='levels'] #menu .levels {
+  width: 31.5%;
+  top: 56%;
+  display: grid;
+  gap: 1.6cqw;
+}
+.levels button {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 160/30;
+}
+.levels .solved::after {
+  content: '✓';
+  position: absolute;
+  right: 12%;
+  font-family: sans-serif;
+  font-size: 0.75em;
+}
+body:is([data-mode='pause'], [data-mode='help']) #shade {
+  background: #140801b8;
+  backdrop-filter: blur(6px);
+}
+body:is([data-mode='pause'], [data-mode='help']) #menu {
+  width: min(92vw, 680px);
+  max-height: calc(100% - var(--top) - 80px);
+  top: calc(50% + 24px);
+  padding: clamp(20px, 4vh, 42px) clamp(18px, 6vw, 65px);
+  aspect-ratio: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffc27c #531a03;
+  touch-action: pan-y;
+  background:
+    linear-gradient(#170801b0, #1d0903b8),
+    url('/ui/fond7.webp') 46.2% center / 150.53% 100% no-repeat;
+}
+body:is([data-mode='pause'], [data-mode='help']) h2 {
+  font-size: clamp(21px, 4vh, 34px);
+  margin: 0 0 2vh;
+}
+body:is([data-mode='pause'], [data-mode='help']) #menu .action {
+  display: flex;
+  width: min(100%, 340px);
+  min-height: clamp(44px, 6.6vh, 60px);
+  font-size: clamp(13px, 2.1vh, 18px);
+  margin: clamp(6px, 1vh, 14px) auto 0;
+}
+body[data-mode='help'] p {
+  text-align: left;
+  font-family: Chakra, sans-serif;
+  color: #fff6eb;
+  margin: 0 auto 1.4vh;
+}
+body[data-mode='help'] b {
+  color: #ffd090;
+}
 #levelLabel,
 strong,
 output,
@@ -177,67 +304,11 @@ output,
   text-transform: uppercase;
   margin: 0;
 }
-h1 {
-  font-size: clamp(32px, 6.42vw, 118px);
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  font-weight: 850;
-  margin: 0 0 7vh;
-  color: #f4fafb;
-}
-h1 span {
-  display: block;
-  color: var(--aqua);
-  font-weight: 550;
-  font-size: 0.866em;
-  letter-spacing: -0.046em;
-}
-.action,
-.sub {
-  width: clamp(260px, 22vw, 330px);
-  display: flex;
-  min-height: clamp(48px, 6.5vh, 64px);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.105em;
-  margin: 12px 0;
-  justify-content: flex-start;
-  padding: 0 22px;
-  gap: 18px;
-}
-.primary {
-  background: var(--aqua);
-  color: #082028;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%);
-}
-.primary:hover {
-  background: #ecfffc;
-  color: #00191f;
-}
-.sub {
-  color: #d5e0e5;
-  font: 16px Chakra;
-  text-transform: none;
-  letter-spacing: 0.01em;
-  background: none;
-  border-color: transparent;
-  margin: 0;
-}
-h2 {
-  font-size: clamp(18px, 3vw, 40px);
-  margin-bottom: 26px;
-  font-weight: 650;
-}
-body:not([data-mode='home']) #shade {
-  background: #030e19d9;
-  backdrop-filter: blur(7px);
-}
 #hud,
 #status,
 #pauseBtn,
 body:is([data-mode='game'], [data-mode='end']) #shade,
-body:is([data-mode='game'], [data-mode='end']) #menu,
-body:is([data-mode='game'], [data-mode='end']) .brand {
+body:is([data-mode='game'], [data-mode='end']) #menu {
   display: none;
 }
 body[data-mode='game'] :is(#hud, #status, #pauseBtn) {
@@ -404,31 +475,6 @@ output {
   color: #ff8964;
   pointer-events: none;
 }
-.levels {
-  display: flex;
-  gap: 16px;
-}
-.levels button {
-  width: clamp(125px, 21vw, 330px);
-  padding: 0;
-  flex-direction: column;
-  overflow: hidden;
-  align-items: flex-start;
-  font: 600 14px Orbitron;
-  text-align: left;
-  background: #071219;
-}
-.levels img {
-  width: 100%;
-  aspect-ratio: 1.6;
-  object-fit: cover;
-}
-.levels span {
-  padding: 6px 16px 16px;
-}
-.levels b {
-  color: var(--aqua);
-}
 p {
   line-height: 1.5;
   font-size: clamp(15px, 1.45vw, 19px);
@@ -449,6 +495,7 @@ b {
   animation: fade 2s both;
 }
 #ending h2 {
+  font-size: clamp(18px, 3vw, 40px);
   margin-bottom: 6px;
   color: var(--aqua);
 }
@@ -467,40 +514,36 @@ body[data-mode='end'] header {
   justify-content: flex-end;
 }
 @media (max-aspect-ratio: 1/1) {
-  #shade {
-    background: linear-gradient(0deg, #020913 0%, #051220e8 26%, #06121c77 56%, transparent 80%);
-  }
   #menu {
-    top: auto;
-    bottom: 7vh;
-    transform: none;
-    left: 6vw;
-    max-width: 88vw;
-    max-height: calc(100% - 143px);
+    width: 92vw;
+    height: min(62vh, 104vw);
+    aspect-ratio: auto;
+    min-height: 300px;
   }
-  h1 {
-    font-size: 10.4vw;
-    margin-bottom: 4vh;
+  body:is([data-mode='pause'], [data-mode='help']) #menu {
+    height: auto;
+    min-height: 0;
   }
-  .action,
-  .sub {
-    width: min(82vw, 355px);
+  h1,
+  h2 {
+    font-size: 7.2cqw;
   }
-  .levels {
-    flex-direction: column;
-    gap: 10px;
+  body[data-mode='home'] #menu .action,
+  body[data-mode='levels'] #menu .levels {
+    width: 62%;
   }
-  .levels button {
-    width: 78vw;
-    flex-direction: row;
-    align-items: center;
-    font-size: 13px;
+  #menu button {
+    font-size: 5.2cqw;
+    min-height: 48px;
   }
-  .levels img {
-    width: 44%;
+  #menu button.back {
+    left: 4%;
+    top: 30%;
+    min-height: 44px;
   }
-  .levels span {
-    padding: 0;
+  body[data-mode='levels'] #menu .levels {
+    gap: 2.5cqw;
+    width: 56%;
   }
   #hint {
     bottom: calc(var(--foot) + 60px);
@@ -534,33 +577,40 @@ body[data-mode='end'] header {
     justify-content: center;
   }
 }
-@media (max-height: 540px) {
+@media (max-height: 540px) and (orientation: landscape) {
   :root {
     --top: 12px;
     --foot: 12px;
   }
   #menu {
+    height: min(76vh, 57vw);
+    min-height: min(66vh, 280px);
+    width: min(83vw, 142vh);
     top: 54%;
-    transform: translateY(-47%);
-    max-height: calc(100% - 75px);
   }
-  h1 {
-    font-size: min(6.5vw, 12vh);
-    margin-bottom: 5vh;
+  body:is([data-mode='pause'], [data-mode='help']) #menu {
+    height: auto;
+    min-height: 0;
+    max-height: calc(100% - 74px);
+    padding: 14px 5%;
   }
-  .action,
-  .sub {
-    margin: 6px 0;
-    min-height: 40px;
-    width: 255px;
-    font-size: 12px;
+  body[data-mode='home'] #menu .action,
+  body[data-mode='levels'] #menu .levels {
+    width: 44%;
   }
-  .brand svg {
-    height: 30px;
-    width: 35px;
+  #menu button {
+    font-size: clamp(14px, 3.5cqw, 21px);
+    min-height: 38px;
   }
+  h1,
   h2 {
-    margin: 0 0 12px;
+    font-size: clamp(18px, 5cqw, 32px);
+  }
+  #menu button.back {
+    left: 12%;
+  }
+  body[data-mode='levels'] #menu .levels {
+    gap: max(4px, 1vh);
   }
   #panel {
     gap: 0 14px;

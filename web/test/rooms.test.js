@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { MeshBasicMaterial, Vector3, Vector4, Color } from 'three'
+import { MeshBasicMaterial, Vector3, Vector4, Color, Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelLibrary, vec } from '../src/space.js'
+import { makeMenu } from '../src/menu.js'
 import { attachRoom } from '../src/game.js'
 import { cast, trace } from '../src/optics.js'
 
@@ -13,24 +14,28 @@ const models = modelLibrary(
   (await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length), ''))
     .scene,
 )
-function build(i, calm = false, portrait = false) {
-  const level = JSON.parse(data('level' + i + '.json'))
+function makePalette() {
   const shader = () =>
     Object.assign(new MeshBasicMaterial(), { uniforms: { emission: { value: new Color() } } })
   const vectors = () => ({ value: Array.from({ length: 8 }, () => new Vector4()) })
-  const palette = {
+  return {
     mats: { High_tech: shader(), Glowing: shader(), 'Material.001': shader() },
     shader,
     lightRoom() {},
     shared: {
       departure: { value: new Vector3() },
       time: {},
+      fog: {},
       power: {},
       transit: {},
       lights: vectors(),
       colors: vectors(),
     },
   }
+}
+function build(i, calm = false, portrait = false) {
+  const level = JSON.parse(data('level' + i + '.json'))
+  const palette = makePalette()
   let exits = 0
   const room = attachRoom(level, i, models, palette, {
     portrait,
@@ -136,6 +141,44 @@ test('Portrait: each control can be reached from a camera', () => {
     }
   } finally {
     delete globalThis.innerWidth
+    delete globalThis.innerHeight
+  }
+})
+
+test('Unity menu keeps the projected panel aligned after a screen rotation', () => {
+  const level = JSON.parse(data('menu.json'))
+  const wide = new Texture(),
+    compact = new Texture()
+  let bounds
+  const room = makeMenu({ level, wide, compact }, models, makePalette(), {
+    getBoundingClientRect: () => bounds,
+  })
+  const panel = room.scene.children.find((o) => o.material?.map === wide)
+  assert.ok(panel)
+  assert.deepEqual(
+    room.actors.map((a) => a.type),
+    ['spawn'],
+  )
+  try {
+    for (const [w, h, width, height, image] of [
+      [1280, 720, 1050, 525, wide],
+      [390, 844, 359, 405, compact],
+      [844, 390, 554, 296, wide],
+    ]) {
+      globalThis.innerHeight = h
+      room.camera.aspect = w / h
+      bounds = { width, height, top: (h - height) / 2 }
+      room.fitMenu()
+      room.idle(0, true, 1)
+      panel.updateMatrixWorld()
+      assert.equal(panel.material.map, image)
+      const point = vec().fromBufferAttribute(panel.geometry.attributes.position, 0)
+      point.applyMatrix4(panel.matrixWorld).project(room.camera)
+      assert.ok(Math.abs(point.x * w + width) < 0.01)
+      assert.ok(Math.abs(point.y * h - height) < 0.01)
+      assert.ok(point.z > 0 && point.z < 1)
+    }
+  } finally {
     delete globalThis.innerHeight
   }
 })

@@ -3,24 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#060d12" />
-    <link rel="icon" href="./mark.svg" />
+    <meta name="theme-color" content="#190e09" />
+    <link rel="icon" href="data:," />
     <title>Virtual Reflection</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body data-mode="home">
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
-        <symbol id="logo" viewBox="0 0 58 48">
-          <path d="M0 0h10l17 30L39 9H23l-5-9h37L27 47z" fill="currentColor" />
-          <path fill="#ff7049" d="M54 21v19l-15-1z" />
-        </symbol>
-        <symbol id="play" viewBox="0 0 24 24">
-          <path d="M5 3l15 9-15 9z" fill="currentColor" stroke="none" />
-        </symbol>
-        <symbol id="grid" viewBox="0 0 24 24">
-          <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
-        </symbol>
         <symbol id="audio" viewBox="0 0 24 24">
           <path d="M2 9h4l5-4v14l-5-4H2zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
         </symbol>
@@ -44,14 +34,14 @@
     <canvas id="view" aria-label="Vue en trois dimensions de Virtual Reflection"></canvas>
     <div id="shade"></div>
     <header>
-      <div class="brand">
-        <svg><use href="#logo" /></svg>
-      </div>
       <div id="status">
         <span id="levelLabel"></span>
         <div id="sensors"></div>
       </div>
       <div class="settings">
+        <button id="how" aria-label="Comment jouer" title="Comment jouer">
+          <svg><use href="#help" /></svg>
+        </button>
         <button id="sound" aria-label="Son">
           <svg><use href="#audio" /></svg>
         </button>
@@ -101,7 +91,7 @@
     </div>
     <div id="ending" hidden></div>
     <div id="loading">
-      <svg><use href="#logo" /></svg><span>Initialisation</span>
+      <span>Initialisation</span>
     </div>
     <script type="module" src="./src/main.js"></script>
   </body>

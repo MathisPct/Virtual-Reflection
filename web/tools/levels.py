@@ -1,4 +1,4 @@
-"""Extract the three Unity scenes to small, browser-ready instance lists.
+"""Extract the Unity menu and three rooms to small, browser-ready instance lists.
 Run at the repo root with Python, PyYAML, NumPy and SciPy.
 """
 
@@ -26,6 +26,7 @@ roles = {
 }
 skip = {
     "SceneControler",
+    "Level_button",
     "PauseMenu",
     "Ambience",
     "FlatRig",
@@ -76,7 +77,7 @@ def read(path):
     )
     for i in range(1, len(groups), 3):
         tag, key, source = groups[i : i + 3]
-        if tag in ("1", "4", "23", "33", "108", "114", "1001"):
+        if tag in ("1", "4", "23", "33", "108", "114", "224", "1001"):
             data = next(iter(yaml.load(source, Loader=yaml.CSafeLoader).values()))
             data["type"] = int(tag)
             docs[int(key)] = data
@@ -242,9 +243,10 @@ def build(path):
 
 
 if __name__ == "__main__":
-    for i, name in enumerate(["Level_1", "Level_2_d", "level_3_d"], 1):
+    for i, name in enumerate(["Menu", "Level_1", "Level_2_d", "level_3_d"]):
         level = build(assets / "Scenes" / (name + ".unity"))
         print(i, len(level["pieces"]), len(level["lights"]), len(level["actors"]))
-        Path(f"web/public/level{i}.json").write_text(
+        filename = f"level{i}" if i else "menu"
+        Path(f"web/public/{filename}.json").write_text(
             json.dumps(level, separators=(",", ":")) + "\n"
         )

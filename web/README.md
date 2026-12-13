@@ -92,8 +92,8 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 | ![Émetteur piloté au clavier et à la souris](docs/emetteur.jpg) | ![Miroir et caméra de surveillance dans la deuxième salle](docs/salle-2.jpg) |
 | **Salle 3 · Couloirs** | **Sélection des niveaux** |
 | ![Couloir de la troisième salle](docs/salle-3.jpg) | ![Accès aux salles](docs/niveaux.jpg) |
-| **Salle 4 · Décomposition** | **Salle 4 · Partage** |
-| ![Prisme, miroirs et transformateur dans la troisième chambre](docs/salle-4.jpg) | ![Lame semi-réfléchissante alimentant deux transformateurs](docs/partage.jpg) |
+| **Salle 4 · Décomposition** | **Salle 4 · Spectre** |
+| ![Prisme, miroirs et transformateur dans la troisième chambre](docs/salle-4.jpg) | ![Une source blanche allume les récepteurs jaune, magenta et cyan](docs/spectre.jpg) |
 
 | Téléphone | Téléportation | Tablette |
 | --- | --- | --- |

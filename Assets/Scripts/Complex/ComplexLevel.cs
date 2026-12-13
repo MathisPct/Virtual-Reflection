@@ -11,7 +11,7 @@ namespace VirtualReflection
     public sealed class ComplexLevel : MonoBehaviour
     {
         [SerializeField] private Material wall, metal, copper, glass, glow;
-        [SerializeField] private GameObject ambience;
+        [SerializeField] private GameObject ambience, cameraModel, reticlePrefab;
         [SerializeField, Range(0, 999999)] private int initialSeed;
         private static int pendingSeed;
         private ComplexPlan plan;
@@ -27,6 +27,8 @@ namespace VirtualReflection
         private readonly List<LineRenderer> paths = new List<LineRenderer>();
         private readonly List<(Vector3 eye, Quaternion rotation, Transform rig)> views =
             new List<(Vector3, Quaternion, Transform)>();
+        private readonly Stack<int> history = new Stack<int>();
+        private GameObject reticle;
         private int current, selected = -1;
         private bool paused;
         private Vector3 previousMouse;
@@ -63,6 +65,9 @@ namespace VirtualReflection
             red = LightMaterial(new Color(1, .04f, .01f), 2);
             beam = LightMaterial(new Color(1, .065f, .015f), 5);
             Instantiate(ambience);
+            reticle = Instantiate(reticlePrefab);
+            foreach (var collider in reticle.GetComponentsInChildren<Collider>()) collider.enabled = false;
+            reticle.SetActive(false);
             foreach (var deck in plan.Decks) BuildDeck(deck);
             Refresh();
             SetView(0, true);
@@ -159,9 +164,9 @@ namespace VirtualReflection
                 Pedestal(start);
                 Part(start, new Vector3(1.35f,1.4f,1.3f), metal);
                 Part(start + Vector3.right*.69f, new Vector3(.08f,.38f,.38f), beam);
-                View(start + new Vector3(-1.95f,1.52f,-side*1.95f), fork);
+                View(start + new Vector3(-1.95f,1.52f,-side*1.95f), fork, y + 6);
             }
-            else View(start + new Vector3(-7,2,2), start);
+            else View(start + new Vector3(-3.6f, 1.65f, .8f), start, y + 6);
             Pedestal(fork);
             Part(fork, new Vector3(2.05f,1.85f,.055f), glass, side*45);
             for (int s = -1; s <= 1; s += 2)
@@ -169,7 +174,8 @@ namespace VirtualReflection
                 Part(fork + Vector3.up*(s*.92f), new Vector3(2.2f,.12f,.16f), cyan, side*45);
                 Part(fork + new Vector3(.76f*s,0,.76f*s*side), new Vector3(.12f,1.94f,.16f), copper, side*45);
             }
-            View(fork + new Vector3(-2,2.7f,-side*2.15f), fork + new Vector3(0,-.35f,side*2));
+            // Both ends of the sight line through an open shutter must be below its lintel.
+            View(fork + new Vector3(-1.8f, 1.65f, -side*1.35f), fork + new Vector3(0, -.15f, side*2), y + 6);
             Door(f, Axis(deck.Split+1));
             foreach (int i in deck.Mirrors) Mirror(i, y);
             Receiver(deck.Route, y, panels.Length+f);
@@ -185,7 +191,8 @@ namespace VirtualReflection
                     Part(p, Vector3.one*.32f, cyan, 0, PrimitiveType.Sphere);
                 }
                 Lamp(end + new Vector3(-1.6f,4.9f,2.2f), true);
-                View(end + new Vector3(-8,2.4f,1.8f), end + Vector3.up*3.7f);
+                Part(end + new Vector3(-8, 5.85f, -1.2f), new Vector3(.23f, .16f, 1.04f), metal);
+                View(end + new Vector3(-8, 1.6f, -.8f), end + Vector3.up*3.7f, y + 7.65f);
             }
             else
             {
@@ -243,7 +250,7 @@ namespace VirtualReflection
                 strip.SetParent(pivot);
                 Part(p + Vector3.right*(s*1.08f), new Vector3(.09f,1.72f,.17f), copper).SetParent(pivot);
             }
-            View(World(panel.Eye, y + 4.16f), p);
+            View(World(panel.Eye, y + panel.EyeHeight), p, y + 6);
         }
 
         private void Receiver(List<Point> path, float y, int sensor)
@@ -258,12 +265,27 @@ namespace VirtualReflection
             indicators[sensor] = new[] { ring.GetComponent<Renderer>() };
         }
 
-        private void View(Vector3 position, Vector3 target)
+        private void View(Vector3 position, Vector3 target, float ceiling)
         {
-            var rig = Part(position, new Vector3(.69f,.82f,.66f), metal);
-            rig.rotation = Quaternion.LookRotation(target-position);
-            Part(position + rig.forward*.34f, Vector3.one*.33f, cyan, 0, PrimitiveType.Sphere).SetParent(rig);
-            views.Add((position,rig.rotation,rig));
+            // Use the original security camera mesh, without the legacy VR
+            // interaction scripts. Recenter the FBX pivot on its visible body.
+            var rig = new GameObject("Security camera").transform;
+            var model = Instantiate(cameraModel, rig, false).transform;
+            var renderers = model.GetComponentsInChildren<Renderer>();
+            var bounds = renderers[0].bounds;
+            foreach (var part in renderers) bounds.Encapsulate(part.bounds);
+            float scale = 1.22f / bounds.size.y;
+            model.localScale *= scale;
+            model.localPosition = (model.localPosition - bounds.center) * scale;
+            rig.position = position;
+            rig.forward = Vector3.ProjectOnPlane(target - position, Vector3.up);
+            rig.gameObject.AddComponent<BoxCollider>().size = new Vector3(1.1f, 1.26f, 1.1f);
+            float arm = ceiling - position.y - .55f;
+            Part(position + Vector3.up * (.55f + arm/2), new Vector3(.13f, arm/2, .13f),
+                metal, 0, PrimitiveType.Cylinder).SetParent(rig);
+            Part(position + Vector3.up * .51f, new Vector3(.88f, .033f, .88f),
+                cyan, 0, PrimitiveType.Cylinder).SetParent(rig);
+            views.Add((position, Quaternion.LookRotation(target-position), rig));
         }
 
         private void Refresh()
@@ -297,14 +319,16 @@ namespace VirtualReflection
             }
         }
 
-        private void SetView(int index, bool instant = false)
+        private void SetView(int index, bool instant = false, bool remember = true)
         {
-            if (transit.IsActive) return;
+            if (transit.IsActive || (!instant && current == index)) return;
+            if (remember && !instant) history.Push(current);
+            reticle.SetActive(false);
             departure = eye.transform.position;
             initialPitch = pitch;
             initialYaw = yaw;
             views[current].rig.gameObject.SetActive(true);
-            current = (index + views.Count) % views.Count;
+            current = index;
             var view = views[current];
             view.rig.gameObject.SetActive(false);
             selected = -1;
@@ -332,14 +356,36 @@ namespace VirtualReflection
             if (travel >= 1) transit.End();
         }
 
-        private void Pick()
+        private void PointAtScene(Vector3 mouse)
         {
-            selected = -1;
-            if (!Physics.Raycast(eye.ScreenPointToRay(Input.mousePosition), out RaycastHit hit)) return;
-            for (int i = 0; i < panels.Length; i++)
-                if (hit.transform.IsChildOf(panels[i])) selected = i;
-            for (int i = 0; i < views.Count; i++)
-                if (hit.transform.IsChildOf(views[i].rig)) { SetView(i); break; }
+            var guiPoint = new Vector2(mouse.x, Screen.height - mouse.y);
+            bool overMenu = new Rect(Screen.width-98, 12, 86, 40).Contains(guiPoint)
+                || (circuit.Solved && new Rect(Screen.width-136, Screen.height-60, 124, 42).Contains(guiPoint));
+            if (overMenu)
+            {
+                reticle.SetActive(false);
+                return;
+            }
+
+            // Only the first object under the cursor is interactive. Walls,
+            // catwalks and moving shutters occlude both the reticle and click.
+            bool click = Input.GetMouseButtonDown(0);
+            if (click) selected = -1;
+            if (Physics.Raycast(eye.ScreenPointToRay(mouse), out RaycastHit hit, 60))
+            {
+                for (int i = 0; i < views.Count; i++)
+                {
+                    if (i == current || !hit.transform.IsChildOf(views[i].rig)) continue;
+                    reticle.transform.SetPositionAndRotation(hit.point, Quaternion.LookRotation(hit.normal));
+                    reticle.SetActive(true);
+                    if (click) SetView(i);
+                    return;
+                }
+                if (click)
+                    for (int i = 0; i < panels.Length; i++)
+                        if (hit.transform.IsChildOf(panels[i])) selected = i;
+            }
+            reticle.SetActive(false);
         }
 
         private void Update()
@@ -348,7 +394,7 @@ namespace VirtualReflection
             var delta = mouse - previousMouse;
             previousMouse = mouse;
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.L)) paused = !paused;
-            if (paused) return;
+            if (paused) { reticle.SetActive(false); return; }
 
             for (int i = 0; i < doors.Length; i++)
             {
@@ -359,8 +405,7 @@ namespace VirtualReflection
                 doors[i].position = p;
             }
             if (transit.IsActive) { Fly(); return; }
-            if (Input.GetKeyDown(KeyCode.Tab)) { SetView(current+1); return; }
-            if (Input.GetMouseButtonDown(0) && mouse.y > 80 && mouse.y < Screen.height-80) Pick();
+            PointAtScene(mouse);
             if (transit.IsActive) return;
             if (Input.GetMouseButton(2) || (selected < 0 && Input.GetMouseButton(1)))
             {
@@ -389,7 +434,7 @@ namespace VirtualReflection
         {
             if (paused)
             {
-                GUILayout.BeginArea(new Rect(Screen.width/2-145,Screen.height/2-153,290,306), GUI.skin.box);
+                GUILayout.BeginArea(new Rect(Screen.width/2-145,Screen.height/2-175,290,350), GUI.skin.box);
                 GUILayout.Label("SALLE 04   /   PAUSE");
                 if (GUILayout.Button("Reprendre", GUILayout.Height(30))) paused = false;
                 GUILayout.Label("Graine de 1 à 999999");
@@ -399,7 +444,16 @@ namespace VirtualReflection
                 GUI.enabled = true;
                 if (GUILayout.Button("Nouvelle graine", GUILayout.Height(30))) Restart(Random.Range(1,1000000));
                 if (GUILayout.Button("Recommencer", GUILayout.Height(30))) Restart(plan.Seed);
-                if (GUILayout.Button("Retour au départ", GUILayout.Height(30))) { SetView(0); paused = false; }
+                if (!transit.IsActive && history.Count > 0 && GUILayout.Button("Caméra précédente", GUILayout.Height(30)))
+                {
+                    SetView(history.Pop(), remember: false);
+                    paused = false;
+                }
+                if (!transit.IsActive && current != 0 && GUILayout.Button("Retour au départ", GUILayout.Height(30)))
+                {
+                    SetView(0);
+                    paused = false;
+                }
                 if (GUILayout.Button("Menu principal", GUILayout.Height(30))) SceneManager.LoadScene("Menu");
                 GUILayout.EndArea();
                 return;
@@ -422,11 +476,9 @@ namespace VirtualReflection
             Witness(panels.Length+2, k, "Fin");
             if (GUI.Button(new Rect(Screen.width-98,12,86,40), "Pause")) paused = true;
             if (transit.IsActive) return;
-            if (GUI.Button(new Rect(12,Screen.height-60,48,42), "‹")) SetView(current-1);
-            if (GUI.Button(new Rect(64,Screen.height-60,166,42), "Caméra " + current + "    ›    Tab")) SetView(current+1);
-            string hint = selected < 0 ? "Suis le faisceau latéral. Clique sur un miroir pour le piloter."
+            string hint = selected < 0 ? "Observe la salle. Clique sur une caméra pour t’y téléporter."
                 : "Miroir " + (selected+1) + "   /   A ou Q, E ou glisser droit   /   Maj pour affiner";
-            GUI.Box(new Rect(240,Screen.height-59,Mathf.Max(180,Screen.width-390),40), hint);
+            GUI.Box(new Rect(12, Screen.height-59, Mathf.Min(460, Screen.width-160), 40), hint);
             if (circuit.Solved && GUI.Button(new Rect(Screen.width-136,Screen.height-60,124,42), "Sortir"))
                 SceneManager.LoadScene("GameEnded");
         }

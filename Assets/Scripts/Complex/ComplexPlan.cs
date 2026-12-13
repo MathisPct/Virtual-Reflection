@@ -18,6 +18,7 @@ namespace VirtualReflection
         public sealed class Panel
         {
             public Vector2 Tile, Eye;
+            public float EyeHeight;
             public int Floor, Angle, Solution;
         }
 
@@ -105,16 +106,22 @@ namespace VirtualReflection
             {
                 var pos = path[i];
                 var incoming = Sign(pos - path[i - 1]);
-                var axis = incoming + Sign(path[i + 1] - pos);
+                var outgoing = Sign(path[i + 1] - pos);
+                var axis = incoming + outgoing;
                 int solution = (int)(45 * axis.X * axis.Y);
                 // Do not start with the panel edge-on to the incoming ray.
                 int direction = Sign(), roll = Draw(34);
                 int angle = solution + direction * (20 + roll + (roll >= 17 ? 17 : 0));
                 float offset = Sign() * (15 + Draw(7)) / 10f;
+                // Outside the bend, both corridors are visible above the
+                // mirrors. Keep the final camera below the shutter lintel.
+                bool final = path == deck.Finish;
+                var cameraOffset = final ? new Vector2(-3.5f, deck.Side * 1.45f)
+                    : incoming * (offset < 0 ? 1.55f : 1.95f) - outgoing * Math.Abs(offset);
                 deck.Mirrors.Add(Mirrors.Count);
                 Mirrors.Add(new Panel {
                     Floor = deck.Floor, Tile = pos, Angle = angle, Solution = solution,
-                    Eye = pos * Cell - incoming * 4 + new Vector2(-incoming.Y, incoming.X) * offset
+                    Eye = pos * Cell + cameraOffset, EyeHeight = final ? 3.35f : 4.12f
                 });
             }
         }

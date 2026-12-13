@@ -148,7 +148,7 @@ function help() {
   $('menu').innerHTML =
     '<h2>Comment jouer</h2>' +
     '<p>Guide le laser jusqu’au <b>récepteur</b> en traversant tous les miroirs reliés à la porte. Chaque témoin passe au cyan quand il reçoit le faisceau.</p>' +
-    '<p><b>Explorer</b> — Fais glisser la vue. Touche une caméra ou utilise le bouton en bas à gauche pour changer de point de vue.</p>' +
+    '<p><b>Explorer</b> — Fais glisser la vue. Repère une caméra dans le décor et sélectionne-la pour t’y téléporter. Regarde aussi au-dessus de toi.</p>' +
     '<p><b>Piloter</b> — Sélectionne un miroir ou l’émetteur. Utilise les flèches pour le déplacer et les boutons de rotation pour le faire pivoter. Un appui bref affine l’angle. Touche le décor pour relâcher.</p>' +
     (touch
       ? ''
@@ -195,14 +195,16 @@ function pause() {
   $('menu').innerHTML = '<h2>Pause</h2>'
   action('Reprendre', resume, 'action primary')
   if (previousMode === 'game') {
-    action('Caméra précédente', () => {
-      resume()
-      room.previous()
-    })
-    action('Retour au départ', () => {
-      resume()
-      room.teleport(room.spawn)
-    })
+    if (!room.travelling && room.hasPrevious)
+      action('Caméra précédente', () => {
+        resume()
+        room.previous()
+      })
+    if (!room.travelling && room.active !== room.spawn)
+      action('Retour au départ', () => {
+        resume()
+        room.teleport(room.spawn)
+      })
     if (room.level.plan) {
       const seed = room.level.plan.seed
       action('Graine · ' + seed, () => seedControls(seed))
@@ -300,11 +302,10 @@ const callbacks = {
   update,
   next,
   calm: () => calm,
-  transit: (a) => {
+  transit: () => {
     sound.jump()
     hover = null
     dirty = true
-    $('cams').querySelector('span').textContent = label(a)
   },
 }
 function play(number, seed) {
@@ -321,7 +322,6 @@ function play(number, seed) {
   $('levelLabel').textContent = 'Salle ' + pad(level) + (data.plan ? ' · ' + seed : '')
   $('circuit').hidden = !data.plan
   $('panel').hidden = true
-  $('cams').querySelector('span').textContent = 'Départ'
   $('sensors').replaceChildren()
   lights = room.physics.required.map((a) => {
     const i = document.createElement('i')
@@ -338,6 +338,7 @@ function play(number, seed) {
   markers = room.targets.map((a) => {
     const b = document.createElement('button')
     b.className = 'marker'
+    if (data.plan && room.anchors.includes(a)) b.classList.add('device')
     b.setAttribute('aria-label', label(a))
     b.innerHTML =
       icon(
@@ -365,7 +366,7 @@ function play(number, seed) {
       'Sélectionne une caméra pour te téléporter',
       'Change de caméra pour rejoindre les miroirs',
       'Les miroirs de cette salle pivotent sur place',
-      'Suis le faisceau latéral avec les caméras pour ouvrir le premier sas',
+      'Regarde autour de toi. Sélectionne une caméra suspendue pour t’y téléporter.',
     ][level - 1],
     5,
   )
@@ -381,7 +382,6 @@ function updateMarkers() {
     b.classList.toggle('focus', hover === a)
   }
   $('markers').hidden = room.travelling
-  $('cams').disabled = room.travelling
 }
 function resize() {
   const w = innerWidth,
@@ -418,9 +418,6 @@ function bind() {
   $('pauseBtn').onclick = pause
   $('release').onclick = () => room.select(null)
   $('leave').onclick = () => room.teleport(room.exit)
-  $('cams').onclick = () => room.nextView()
-  $('cams').title = 'Point de vue suivant'
-  $('cams').setAttribute('aria-label', 'Point de vue suivant')
   function soundIcon() {
     $('sound').innerHTML = icon(sound.enabled ? 'audio' : 'mute')
     $('sound').setAttribute('aria-pressed', String(sound.enabled))

@@ -267,6 +267,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   initialSeed: 0
+  cameraModel: {fileID: 919132149155446097, guid: 2717b5a4ae618c8458e547b887ab2ed7, type: 3}
+  reticlePrefab: {fileID: 4704350611291627127, guid: 64b8a7cedf70fe6498af58b1333ec29b, type: 3}
   ambience: {fileID: 6513077739383912725, guid: fc4442c05081c55488c887bd2545f28e, type: 3}
   wall: {fileID: 2100000, guid: a94b4925821ba694a92707e1426530be, type: 2}
   metal: {fileID: 2100000, guid: 0e30ecccfa75730469ebd151308d40d8, type: 2}

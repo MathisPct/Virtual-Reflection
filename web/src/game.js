@@ -34,7 +34,7 @@ function blockers(level, models) {
 function lineBlocked(blocks, from, to, sight = false) {
   const localRay = localCast.ray
   for (const { inverse, box, detail, gate } of blocks) {
-    if (gate?.open) continue
+    if (gate && gate.open && gate.opening === 1) continue
     localRay.origin.copy(from).applyMatrix4(inverse)
     localRay.direction.copy(to).applyMatrix4(inverse).sub(localRay.origin)
     const d = localRay.direction.length()
@@ -128,12 +128,7 @@ export function attachRoom(level, number, models, palette, options) {
   camera.rotation.copy(spawn.facing)
   let yaw = spawn.facing.y,
     pitch = spawn.facing.x
-  // Follow the corridors from the entrance to the source, then the return
-  // beam. Unity assigns IDs in serialization order.
-  const views =
-    number === 3
-      ? [0, 3, 7, 5, 1, 6, 4, 2, 8].map((id) => anchors.find((a) => a.id === id))
-      : [spawn, ...anchors.filter((a) => a !== spawn)]
+  if (level.plan) spawn.root.visible = false
   function select(a) {
     if (selected === a) return
     const previous = selected
@@ -166,13 +161,15 @@ export function attachRoom(level, number, models, palette, options) {
     shared.departure.value.copy(start)
     if (level.plan) {
       current.root.visible = true
-      a.root.visible = a.type !== 'camera'
+      a.root.visible = !anchors.includes(a)
     }
     current = a
     options.transit(a)
   }
   function clicked(a) {
     if (flight) return
+    // A marker may still be in the DOM for a frame after turning away.
+    if (level.plan && anchors.includes(a) && !project(a)) return
     if (anchors.includes(a) || a === exit) teleport(a)
     else select(a === selected ? null : a)
   }
@@ -182,7 +179,11 @@ export function attachRoom(level, number, models, palette, options) {
     const p = screenPosition.copy(a.center).project(camera)
     if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 0.98 || Math.abs(p.y) > 0.96) return null
     if (lineBlocked(blocks, camera.position, a.center, true)) return null
-    return { x: (0.5 + p.x * 0.5) * innerWidth, y: (0.5 - p.y * 0.5) * innerHeight }
+    const x = (0.5 + p.x * 0.5) * innerWidth
+    const y = (0.5 - p.y * 0.5) * innerHeight
+    // A nearer camera or mirror can hide a camera even in an open corridor.
+    if (level.plan && anchors.includes(a) && pick(x, y) !== a) return null
+    return { x, y }
   }
   function pick(x, y) {
     raycaster.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, camera)
@@ -281,6 +282,7 @@ export function attachRoom(level, number, models, palette, options) {
   }
   Object.defineProperties(room, {
     active: { get: () => current },
+    hasPrevious: { get: () => history.length > 0 },
     selected: { get: () => selected },
     travelling: { get: () => !!flight },
   })
@@ -299,9 +301,6 @@ export function attachRoom(level, number, models, palette, options) {
     project,
     pick,
     change,
-    nextView() {
-      teleport(views[(views.indexOf(current) + 1) % views.length])
-    },
     previous() {
       if (!flight) teleport(history.pop() || spawn, false)
     },

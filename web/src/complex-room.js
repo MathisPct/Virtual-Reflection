@@ -37,26 +37,20 @@ export function generateComplex(seed, models) {
     const center = b.getCenter(vec()).applyMatrix4(m)
     return [name, pack(m.setPosition(p.clone().sub(center)))]
   }
-  function view(type, eye, target) {
+  function view(type, eye, target, ceiling) {
     const m = look(eye, target)
     m[7] -= 1.9
+    const arm = ceiling - eye.y - 0.55
+    const mount = eye.clone().addScaledVector(up, 0.55 + arm / 2)
     actors.push({
       type,
       matrix: m,
       center: eye,
-      pieces:
-        type === 'spawn'
-          ? []
-          : [
-              fit(
-                'security_cam',
-                eye,
-                0.8,
-                1.1,
-                0.8,
-                Math.atan2(target.x - eye.x, target.z - eye.z),
-              ),
-            ],
+      pieces: [
+        fit('security_cam', eye, 1.04, 1.22, 1.04, Math.atan2(eye.x - target.x, eye.z - target.z)),
+        cylinder(mount, 0.13, arm, 'High_tech'),
+        cylinder(eye.clone().addScaledVector(up, 0.51), 0.88, 0.065, 'Glowing'),
+      ],
     })
   }
   function lamp(p, target, big = false) {
@@ -150,9 +144,9 @@ export function generateComplex(seed, models) {
         box(origin, 1.35, 1.4, 1.3, 'High_tech'),
         box(origin.clone().add(vec(0.69, 0, 0)), 0.08, 0.38, 0.38, 'Glowing'),
       )
-      view('spawn', at(origin.x - 1.95, 3.32, -side * 1.95), fork)
+      view('spawn', at(origin.x - 1.95, 3.32, -side * 1.95), fork, base + 6)
     } else {
-      view('camera', at(start * cell - 7, 3.8, 2), axis(start))
+      view('camera', at(start * cell - 3.6, 3.45, 0.8), axis(start), base + 6)
     }
     // A diagonal pane in a copper frame distinguishes the fixed splitters.
     pedestal(fork.x, 0)
@@ -166,7 +160,7 @@ export function generateComplex(seed, models) {
       )
     }
     lamp(at(fork.x - 1.4, 4.6, -2 * side), fork, true)
-    view('camera', at(fork.x - 2, 4.5, -side * 2.15), at(fork.x, 1.45, side * 2))
+    view('camera', at(fork.x - 1.8, 3.45, -side * 1.35), at(fork.x, 1.65, side * 2), base + 6)
     function door(x, type) {
       const p = at(x, 2, 0)
       for (const s of [-1, 1]) {
@@ -180,7 +174,7 @@ export function generateComplex(seed, models) {
         type,
         floor,
         matrix: pose(p, vec(1, 1, 1)),
-        center: p,
+        center: type === 'exit' ? at(x, 3.15, 0) : p,
         dest: look(at(x + 0.72, 0, 0), at(x + 2, 0, 0)),
         pieces: [fit('Door', p, 3.85, 4, 0.2, Math.PI / 2)],
       })
@@ -207,7 +201,7 @@ export function generateComplex(seed, models) {
         rotatable: true,
         required: true,
       })
-      view('camera', at(m.eyeX, 4.16, m.eyeZ), p)
+      view('camera', at(m.eyeX, m.eyeY, m.eyeZ), p, base + 6)
     }
     function receiver(path) {
       const p = axis(...path.at(-1)),
@@ -258,7 +252,9 @@ export function generateComplex(seed, models) {
           cylinder(at(end * cell, beamHeight + rise / 2, s * 0.6), 0.14, rise + 1, 'Copper'),
         )
       lamp(at(end * cell - 1.6, 6.7, 2.2), at(end * cell, 4.2, 0), true)
-      view('camera', at(end * cell - 8, 4.2, 1.8), at(end * cell, 5.5, 0))
+      // Opposite sides of the open slot keep the vertical sight line clear.
+      pieces.push(box(at(end * cell - 8, 7.65, -1.2), 0.23, 0.16, 1.04, 'High_tech'))
+      view('camera', at(end * cell - 8, 3.4, -0.8), at(end * cell, 5.5, 0), base + 7.65)
     }
   }
   return {

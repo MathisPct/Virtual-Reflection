@@ -35,7 +35,7 @@ Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une
 | Action | Clavier et souris | Tactile |
 | --- | --- | --- |
 | Regarder autour de soi | Glisser sur la scène avec le bouton gauche ou central. Le bouton droit fonctionne aussi sans sélection. | Glisser sur la scène |
-| Changer de point de vue | Cliquer sur un repère de caméra ou sur le bouton en bas à gauche | Toucher le repère ou le bouton |
+| Changer de point de vue | Cliquer sur une caméra visible dans le décor | Toucher la caméra |
 | Piloter | Cliquer sur le miroir ou sur l’émetteur mobile | Toucher l’objet ou son repère |
 | Déplacer selon la vue | ZQSD, WASD ou flèches | Flèches du panneau |
 | Pivoter | A sur AZERTY ou Q sur QWERTY, et E. Le glisser droit règle aussi l’angle. | Boutons de rotation |
@@ -44,14 +44,16 @@ Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une
 | Pause | Échap, L ou le bouton de pause | Bouton de pause |
 | Revenir au menu après le générique | Clic, Entrée ou Espace | Toucher l’écran |
 
-La pause permet de reprendre, de changer de caméra, de revenir au départ, de recommencer la salle et de réduire les effets. **Effets réduits** désactive le transit animé, les coupures de lumière et le mouvement de respiration. Le jeu tient compte du réglage système de réduction des animations. Le navigateur conserve les salles réussies et les préférences audio et visuelles.
+La pause permet de reprendre, de revenir à la caméra précédente ou au départ, de recommencer la salle et de réduire les effets. **Effets réduits** désactive le transit animé, les coupures de lumière et le mouvement de respiration. Le jeu tient compte du réglage système de réduction des animations. Le navigateur conserve les salles réussies et les préférences audio et visuelles.
 
 ## Salle 4 · Le complexe
 
 La sortie de la salle 3 mène au complexe. On peut aussi y accéder par **Niveaux → 4**. Deux étages de passerelles et de plateformes sont reliés par un puits vertical. La disposition des salles, les couloirs, les caméras, les angles et le nombre de miroirs (5 à 7) dépendent de la graine.
 
-1. Suis le faisceau latéral du premier séparateur avec le bouton de caméra. Fais pivoter les miroirs pour éclairer le récepteur du premier sas.
-2. Le sas ouvert, le faisceau principal rejoint l’étage supérieur par le puits. Alimente le deuxième sas de la même façon.
+Repère les caméras suspendues à leur anneau lumineux. Clique ou appuie sur une caméra visible pour t’y téléporter. Les murs et les sas fermés bloquent la vue.
+
+1. Suis le faisceau latéral du premier séparateur en cherchant les caméras au-dessus des miroirs. Fais pivoter les miroirs pour éclairer le récepteur du premier sas.
+2. Une fois le sas ouvert, retourne vers le séparateur et regarde à travers le passage. Dans le puits, lève les yeux pour rejoindre l’étage supérieur. Alimente le deuxième sas de la même façon.
 3. Maintiens les deux circuits actifs et dirige le dernier miroir vers le récepteur final. **Sortir** lance la cinématique.
 
 Chaque cercle de la barre d’état correspond à un récepteur. Les losanges qui le précèdent représentent les miroirs de son circuit. Une interruption du laser referme les sas en aval.
@@ -77,6 +79,8 @@ Pour écouter la progression, commencer dans la salle 1 puis orienter le laser v
 | ![Émetteur piloté au clavier et à la souris](docs/emetteur.jpg) | ![Miroir et caméra de surveillance dans la deuxième salle](docs/salle-2.jpg) |
 | **Salle 3 · Couloirs** | **Sélection des niveaux** |
 | ![Couloir de la troisième salle](docs/salle-3.jpg) | ![Accès aux salles](docs/niveaux.jpg) |
+| **Salle 4 · Entrée** | **Salle 4 · Puits** |
+| ![Caméra suspendue près du premier séparateur](docs/salle-4.jpg) | ![Vue de la caméra de l’étage supérieur à travers le puits](docs/puits.jpg) |
 
 | Téléphone | Téléportation | Tablette |
 | --- | --- | --- |
@@ -112,7 +116,7 @@ Les deux versions web ont été capturées dans Chromium en 1 152 × 648, depuis
 - Le menu reprend le décor de `Menu.unity`, les boutons orange et le fond à alvéoles de `Assets/Sprites`. Le panneau incurvé utilise `fond5` en paysage et la variante plus étroite `fond7` en portrait. Les libellés français restent accessibles au clavier et au toucher.
 - Le calcul des rebonds utilise les intersections horizontales avec les triangles des maillages. Il conserve les limites de 25 rebonds et de 50 unités par segment. Chaque changement de pose recalcule les témoins et la porte. Les collisions de déplacement et de sélection utilisent des volumes simplifiés.
 - La salle 2 comporte deux miroirs obligatoires et deux relais. Dans la salle 3, les trois miroirs pivotent sur place. L’export reprend les rotations des faces enregistrées dans la scène Unity, y compris celle du miroir suspendu. Seul le premier miroir du trajet reçoit le faisceau au départ.
-- Les changements de vue et la rotation libre gardent l’horizon stable. Dans la salle 3, le bouton de caméra suit les couloirs jusqu’à l’émetteur puis revient vers le récepteur. Les caméras gardent leurs numéros. La caméra 02 cadre les deux miroirs du fond, même en portrait, et la caméra 08 regarde dans l’axe du couloir.
+- Les changements de vue et la rotation libre gardent l’horizon stable. Dans la salle 3, suis les caméras des couloirs jusqu’à l’émetteur puis reviens vers le récepteur. La caméra 02 cadre les deux miroirs du fond, même en portrait, et la caméra 08 regarde dans l’axe du couloir.
 - Web Audio programme les sons indépendamment du rendu. Un compresseur limite les crêtes lorsque plusieurs effets se superposent. Le scintillement utilise un bruit interpolé et ses variations visuelles rapides sont atténuées.
 - La cinématique recrée le recul de la caméra et la grille de 6 × 5 cellules. Les effets, les matériaux et les animations sont adaptés au navigateur. Le mode casque VR historique est hors du périmètre de la version PC.
 - Les tests de `test/ambience.test.js` vérifient les fréquences, le double battement, la montée et la baisse de tension, les coupures et le mode muet.

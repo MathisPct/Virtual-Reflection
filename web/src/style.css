@@ -445,6 +445,11 @@ output {
   color: var(--aqua);
   filter: drop-shadow(0 1px 4px #001017);
 }
+/* Let players find the physical cameras. Reticles only appear when
+   pointing at a device or focusing it with the keyboard. */
+.marker.device:not(:hover, :focus-visible, .focus) {
+  opacity: 0;
+}
 .marker svg {
   width: 25px;
   height: 25px;
@@ -622,15 +627,6 @@ body[data-mode='end'] header {
     max-width: 48vw;
     font-size: 13px;
   }
-}
-#cams:after {
-  content: '›';
-  font: 22px Chakra;
-  line-height: 1;
-  color: var(--aqua);
-}
-#cams:disabled {
-  opacity: 0.55;
 }
 @media (max-width: 367px) {
   #panel {

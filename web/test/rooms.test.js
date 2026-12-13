@@ -237,6 +237,47 @@ test('Room 3: the three Unity mirror rotations must be solved in the beam path',
   r.tick(2)
   assert.equal(r.exits(), 1)
 })
+// Turn the view using the same input as a drag. A projected marker is only
+// available when the target is inside the frame and the sight line is clear.
+function lookAt(room, target) {
+  const d = target.center.clone().sub(room.camera.position).normalize()
+  const yaw = Math.atan2(-d.x, -d.z)
+  const pitch = Math.asin(d.y)
+  room.rotateView(room.camera.rotation.y - yaw, room.camera.rotation.x - pitch)
+  room.tick(0.02)
+  return room.project(target)
+}
+
+test('All original rooms can be explored by following visible cameras', (t) => {
+  t.after(() => {
+    delete globalThis.innerWidth
+    delete globalThis.innerHeight
+  })
+  globalThis.innerWidth = 1280
+  globalThis.innerHeight = 720
+  const routes = [
+    [1, 4, 3, 2],
+    [1, 3, 6, 5, 4, 2],
+    [3, 7, 5, 1, 6, 1, 4, 2, 8],
+  ]
+  for (const [i, route] of routes.entries()) {
+    const room = build(i + 1, true)
+    room.camera.aspect = innerWidth / innerHeight
+    assert.equal(room.hasPrevious, false)
+    for (const id of route) {
+      const cam = room.anchors.find((a) => a.id === id)
+      assert.ok(lookAt(room, cam), 'room ' + (i + 1) + ' camera ' + id)
+      room.clicked(cam)
+      room.tick(0.02)
+      assert.equal(room.active.id, id)
+    }
+    assert.equal(room.hasPrevious, true)
+    room.previous()
+    room.tick(0.02)
+    assert.equal(room.active.id, route.at(-2))
+  }
+})
+
 test('Room 3: flights, free look and backtracking keep the horizon level', () => {
   const r = build(3)
   const upright = () => {
@@ -248,7 +289,7 @@ test('Room 3: flights, free look and backtracking keep the horizon level', () =>
     r.rotateView(Math.PI / 2, id % 2 ? 2 : -2)
     r.tick(0.01)
     upright()
-    r.nextView()
+    r.teleport(r.anchors.find((a) => a.id === id))
     assert.equal(r.active.id, id)
     for (let i = 0; i < 17 && r.travelling; i++) {
       r.tick(0.1)
@@ -290,7 +331,12 @@ test('Room 3: follow the camera markers to the source and frame both return mirr
       }
       const [last, middle, first] = r.physics.mirrors
       pick(first)
-      r.nextView()
+      r.previous()
+      r.tick(0.01)
+      assert.equal(r.active.id, 1)
+      const junction = r.anchors.find((a) => a.id === 4)
+      assert.ok(lookAt(r, junction))
+      r.clicked(junction)
       r.tick(0.01)
       const second = r.anchors.find((a) => a.id === 2)
       pick(second)
@@ -398,7 +444,7 @@ test('Complex cameras, split beams, intermediate shutters, relocking and exit', 
   })
   globalThis.innerWidth = 390
   globalThis.innerHeight = 844
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 42, 123456, 966119, 999999]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 12, 42, 123456, 966119, 999999]) {
     const level = generateComplex(seed, models)
     let exits = 0
     const room = attachRoom(level, 4, models, makePalette(), {
@@ -420,25 +466,43 @@ test('Complex cameras, split beams, intermediate shutters, relocking and exit', 
     assert.ok(room.result.lit.has(mirrors[0]))
     assert.equal(room.result.paths[0].at(-1).x, gates[0].center.x)
     assert.deepEqual(room.result.paths[0][1], room.result.paths[1][0])
-    for (const [i, a] of mirrors.entries()) {
-      // The button cycle includes a portrait-friendly shot of every mirror.
-      let visible = false
-      for (let j = 0; j < room.anchors.length; j++) {
-        room.nextView()
-        room.tick(0.02)
-        if (room.project(a)) {
-          visible = true
-          break
-        }
-      }
-      assert.ok(visible, 'seed ' + seed + ' camera for ' + i)
-      const m = level.plan.mirrors[i]
-      room.select(a)
-      room.change(0, 0, m.solution - m.angle)
-      assert.ok(room.result.lit.has(a), 'seed ' + seed + ' mirror ' + i)
-      if (i === level.plan.decks[0].mirrors.length - 1)
-        assert.deepEqual(room.result.open, [true, false])
+    const visit = (target) => {
+      const p = lookAt(room, target)
+      const step = 'seed ' + seed + ', camera ' + room.active.id + ' to ' + target.type + target.id
+      assert.ok(p && room.pick(p.x, p.y) === target, step)
+      room.clicked(target)
+      room.tick(1.5)
+      assert.ok((target.type === 'mirror' ? room.selected : room.active) === target, step)
     }
+    let cameraIndex = 0,
+      mirrorIndex = 0
+    const solveMirror = () => {
+      const mirror = mirrors[mirrorIndex]
+      const m = level.plan.mirrors[mirrorIndex++]
+      visit(mirror)
+      room.change(0, 0, m.solution - m.angle)
+      room.tick(1.5)
+      assert.ok(room.result.lit.has(mirror), 'seed ' + seed + ' mirror ' + mirrorIndex)
+    }
+    for (const deck of level.plan.decks) {
+      const fork = ++cameraIndex
+      visit(room.anchors[fork])
+      const last = fork + deck.route.length - 2
+      const beyond = room.anchors[last + 1]
+      assert.equal(lookAt(room, beyond), null)
+      room.clicked(beyond)
+      assert.equal(room.active.id, fork)
+      while (cameraIndex < last) {
+        visit(room.anchors[++cameraIndex])
+        solveMirror()
+      }
+      assert.deepEqual(room.result.open, [true, deck.floor === 1])
+      // Retrace the side corridor, then look through the open shutter.
+      for (let i = last - 1; i >= fork; i--) visit(room.anchors[i])
+      visit(room.anchors[++cameraIndex])
+      if (deck.floor === 0) visit(room.anchors[++cameraIndex]) // Look up through the shaft.
+    }
+    solveMirror()
     assert.equal(room.result.unlocked, true)
     assert.deepEqual(room.result.open, [true, true])
     const [trunk, lower, upper] = room.result.paths
@@ -462,7 +526,10 @@ test('Complex cameras, split beams, intermediate shutters, relocking and exit', 
     room.teleport(room.exit)
     assert.equal(room.travelling, false)
     room.change(0, 0, -45)
-    room.teleport(room.exit)
+    room.tick(2)
+    const door = lookAt(room, room.exit)
+    assert.ok(door && room.pick(door.x, door.y) === room.exit)
+    room.clicked(room.exit)
     room.tick(0.02)
     assert.equal(exits, 1)
   }

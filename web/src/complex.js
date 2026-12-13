@@ -80,14 +80,20 @@ export function complexPlan(seed) {
           roll = draw(34)
         const angle = solution + direction * (20 + roll + (roll >= 17 ? 17 : 0))
         const offset = (sign() * (15 + draw(7))) / 10
+        // The outside corner sees both arms of the bend. The final camera
+        // instead looks down the main corridor through the second shutter.
+        const final = path === finish
+        const back = offset < 0 ? 1.55 : 1.95
+        const across = Math.abs(offset)
         const mirror = {
           floor,
           x,
           z,
           angle,
           solution,
-          eyeX: x * cell - dx * 4 - dz * offset,
-          eyeZ: z * cell - dz * 4 + dx * offset,
+          eyeX: x * cell + (final ? -3.5 : dx * back - Math.sign(nx - x) * across),
+          eyeZ: z * cell + (final ? side * 1.45 : dz * back - Math.sign(nz - z) * across),
+          eyeY: final ? 3.35 : 4.12,
         }
         mirrors.push(mirror)
         deck.mirrors.push(mirror)

@@ -780,6 +780,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Miror_floor_triangle (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 4676313045841594293, guid: da3f900e47a56b447a73aab13eb30ae5, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.99862953
+      objectReference: {fileID: 0}
+    - target: {fileID: 4676313045841594293, guid: da3f900e47a56b447a73aab13eb30ae5, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.052335956
+      objectReference: {fileID: 0}
+    - target: {fileID: 4676313045841594293, guid: da3f900e47a56b447a73aab13eb30ae5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 7777751874565617493, guid: da3f900e47a56b447a73aab13eb30ae5, type: 3}
       propertyPath: m_RootOrder
       value: 1

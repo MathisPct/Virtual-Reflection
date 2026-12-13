@@ -144,6 +144,15 @@ test('Closest obstruction, bounded range and two parallel reflectors', () => {
   walls.push([vec(0.5, 0, -1), vec(0.5, 0, 1)])
   assert.equal(trace(vec(), vec(1, 0, 0), walls).points.at(-1).x, 0.5)
 })
+test('Room 1: aiming the emitter alone cannot open the door', () => {
+  const r = build(1)
+  r.select(r.physics.tower)
+  // Sweep a full turn at the same resolution as a tap on the rotation controls.
+  for (let step = 1; step <= 3600; step++) {
+    r.change(0, 0, 0.1)
+    assert.equal(r.result.unlocked, false, `Door opened at ${step / 10}°`)
+  }
+})
 test('Room 1: gates, flight, history, unlock, movement and relock', () => {
   const r = build(1)
   r.teleport(r.exit)
@@ -156,16 +165,22 @@ test('Room 1: gates, flight, history, unlock, movement and relock', () => {
   r.previous()
   r.tick(2)
   assert.equal(r.active.type, 'spawn')
-  const t = r.physics.tower
-  r.select(t)
+  const { tower, mirrors, receiver } = r.physics
+  const [last, first] = mirrors
+  r.select(tower)
   r.change(0, 0, 90)
+  assert.equal(r.result.unlocked, false)
+  assert.deepEqual([...r.result.lit], [first, last])
+  r.select(last)
+  r.change(0, 0, -6)
   assert.equal(r.result.unlocked, true)
-  assert.equal(r.result.lit.size, 3)
+  assert.deepEqual([...r.result.lit], [first, last, receiver])
   r.tick(1.2)
   assert.ok(r.exit.door.matrix.elements[13] > r.exit.closed)
-  const before = t.root.position.clone()
+  r.select(tower)
+  const before = tower.root.position.clone()
   r.change(0, 0.1, 0)
-  assert.ok(t.root.position.distanceTo(before) > 0.09)
+  assert.ok(tower.root.position.distanceTo(before) > 0.09)
   r.change(0, 0, 15)
   assert.equal(r.result.unlocked, false)
   r.tick(2)

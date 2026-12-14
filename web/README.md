@@ -48,16 +48,16 @@ La pause permet de reprendre, de revenir à la caméra précédente ou au dépar
 
 ## Salle 4 · La galerie de retour
 
-[Ouvrir la salle 4](https://mathispct.github.io/Virtual-Reflection/?niveau=4) ou sortir de la salle 3. Dès l’entrée, on aperçoit une porte fermée et un récepteur éteint. Repère les caméras suspendues pour remonter jusqu’à la source. Les six miroirs pivotent et deux d’entre eux coulissent sur un rail. Chaque pression sur une flèche déplace le miroir d’un cran.
+[Ouvrir la salle 4](https://mathispct.github.io/Virtual-Reflection/?niveau=4) ou sortir de la salle 3. Les six miroirs sont en place dès le départ. Sélectionne les caméras visibles dans le décor pour changer de point de vue. Deux miroirs se déplacent aussi sur un rail, un cran à la fois.
 
-Un seul objectif s’affiche sous le numéro de salle. Les repères apparaissent au survol des objets ou quand on les sélectionne au clavier. Sur écran tactile, touche directement le miroir ou la caméra. **Pause → Recommencer** remet les miroirs en place, referme la grille et éteint la source cyan. Les anciens liens comportant une graine ouvrent ce même niveau.
+La salle ne donne aucune consigne de résolution. Les repères apparaissent au survol ou quand on parcourt les commandes au clavier. Sur écran tactile, touche directement le miroir ou la caméra. **Pause → Recommencer** rétablit l’état initial.
 
 <details>
-<summary>Comprendre le trajet de la lumière</summary>
+<summary>Solution de la salle 4</summary>
 
-Le verrou rouge ouvre la grille et fait monter le miroir sur rail. Il reste actif quand on redirige le premier faisceau vers la passerelle.
+Les deux contacts rouges mémorisent la lumière. Le premier ouvre la grille. Le second alimente la source cyan, à l’autre bout de la passerelle à deux voies.
 
-Dès que le rouge atteint le transformateur, la source cyan s’allume et ses trois miroirs se déploient. Une caméra en hauteur permet de voir les deux voyants du transformateur. Quand les deux couleurs arrivent ensemble, un rayon blanc repart vers le récepteur de l’entrée. La cloison se lève et révèle un raccourci par le conduit central.
+Il faut envoyer le rouge sur une voie, déplacer le chariot, puis renvoyer le cyan par l’autre voie. Les deux miroirs du grand hall servent une seconde fois pour réunir les couleurs dans le transformateur. Le rayon blanc rejoint alors le récepteur de l’entrée et ouvre le raccourci.
 
 </details>
 

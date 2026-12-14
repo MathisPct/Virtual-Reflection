@@ -13,7 +13,19 @@ export function buildLevelFour(models) {
   const { wall, rib, tile, lamp } = architecture(fit, pieces, lights)
   const at = vec
   const beam = (x, z) => vec(x, beamHeight, z)
-  for (const { x, z, base, top } of plan.tiles) tile(x, z, base, top, base < 0 ? 1 : 0)
+  for (const { x, z, base, top } of plan.tiles)
+    tile(x, z, base, top, base < 0 ? 1 : 0, z === 12 ? 4.82 : 2.65)
+  for (const { x, z, width, depth, height, bottom = 0 } of plan.baffles) {
+    pieces.push(
+      box(at(x, (height + bottom) / 2, z), width, height - bottom, depth, 'High_tech'),
+      box(at(x, height + 0.03, z), width + 0.04, 0.06, depth + 0.04, 'Plastic black'),
+      box(at(x, 0.14, z), width + 0.08, 0.28, depth + 0.08, 'Plastic black'),
+    )
+    if (bottom) {
+      const posts = width > depth ? [x - width / 4, x + width / 4] : [x]
+      for (const u of posts) pieces.push(box(at(u, bottom / 2, z), 0.38, bottom, 0.4, 'High_tech'))
+    }
+  }
   for (const { x, z, dx, dz, bottom, top } of plan.walls) {
     if (x === 0 && z === 0) continue
     wall(x, z, dx, dz, bottom, top)
@@ -68,8 +80,8 @@ export function buildLevelFour(models) {
   wall(-6, 0, -1, 0, 0, 4.2)
   for (const s of [-1, 1]) wall(-3, 3 * s, 0, s, 0, 4.2)
   lamp(vec(1.5, 3.35, 0.2), door, true)
-  lamp(vec(15.8, 3, -16.5), beam(15, -18.5), true)
-  lamp(vec(27, -0.82, -6), vec(24, 1, -6), true)
+  lamp(vec(35.4, 3.65, 12.5), beam(39, 12), true)
+
   lamp(vec(15.8, 3.64, -6.8), beam(15, -6), true)
   lamp(vec(33, 6.1, -3.6), beam(33, 0), true)
   lamp(vec(39, 4.45, 7.5), beam(39, 6), true)
@@ -77,8 +89,10 @@ export function buildLevelFour(models) {
     const [x, z] = item.at
     const p = beam(x, z)
     const own = { key: item.id, item }
-    if (item.kind === 'emitter') actors.push({ ...emitter(item, p, item.color), ...own })
-    else if (item.kind === 'mirror' || item.kind === 'splitter') {
+    if (item.kind === 'emitter') {
+      if (item.id === 'cyan') p.y = plan.cyanHeight
+      actors.push({ ...emitter(item, p, item.color), ...own })
+    } else if (item.kind === 'mirror' || item.kind === 'splitter') {
       if (item.rail) {
         const axis = vec(item.rail.axis[0], 0, item.rail.axis[1])
         pieces.push(...track(at(x, 0.12, z), axis, item.rail.stops))
@@ -120,12 +134,13 @@ export function buildLevelFour(models) {
         ['sphere', pose(p, vec(0.52, 0.52, 0.52)), 'EmissivePart'],
       ]
       if (item.latch) {
-        // A floor cable leads to the shutter it controls.
-        const gate = plan.items.find((i) => i.kind === 'shutter' && i.latch === item.latch)
-        const target = at(gate.at[0], 0.03, gate.at[1])
+        // Each red contact has a single continuous cable to its device.
+        const linked = plan.items.find((i) => i.id === item.latch)
+        const target = at(linked.at[0], 0.03, linked.at[1])
         const start = at(x, 0.03, z)
-        const corner = at(start.x + 2.24, 0.03, target.z)
-        const elbow = at(start.x + 2.24, 0.03, start.z)
+        const cableX = linked.kind === 'shutter' ? x + 2.24 : x - 1.72
+        const corner = at(cableX, 0.03, target.z)
+        const elbow = at(cableX, 0.03, start.z)
         for (const [p0, p1] of [
           [start, elbow],
           [elbow, corner],
@@ -146,7 +161,7 @@ export function buildLevelFour(models) {
         pieces: parts,
         ...own,
       })
-      if (item.latch) lamp(at(x, 3.75, z).addScaledVector(dir, -2), p, true)
+      if (item.latch) lamp(at(x, 3.75, z).addScaledVector(dir, -1.6), p, true)
     }
   }
   for (const [i, { x, y, z, tx, ty, tz }] of plan.cameras.entries()) {

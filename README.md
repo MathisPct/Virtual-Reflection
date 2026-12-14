@@ -46,14 +46,14 @@ The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** 
 
 ## Level 4 · The return gallery
 
-[Play level 4](https://mathispct.github.io/Virtual-Reflection/?niveau=4) or enter it from level 3. The locked exit and the dark receiver beside it are the first things you see. Find the suspended cameras in the environment and follow the red light across the catwalks. Two of the six mirrors slide one notch at a time with the arrow keys. Use **A/Q** and **E** to rotate, and hold **Shift** for fine adjustments.
+[Play level 4](https://mathispct.github.io/Virtual-Reflection/?niveau=4) or enter it from level 3. All six mirrors are installed from the start. Explore by selecting cameras you can see in the room. Two mirrors also slide one notch at a time with the arrow keys. Use **A/Q** and **E** to rotate, and hold **Shift** for fine adjustments.
 
 <details>
-<summary>How the circuit works</summary>
+<summary>Level 4 solution (spoilers)</summary>
 
-Light the red lock. The gate opens and a mirror rises onto its rail. The lock stays on when you redirect the original beam across the bridge.
+The two red contacts work the same way. Each remembers the first red beam that reaches it. The first opens the gate. The second, at the far end of the divided bridge, powers the cyan source.
 
-The first red input at the transformer brings the cyan source and its three mirrors online. Each input has its own indicator. Only both colours together produce a white beam. It travels through the central duct to the entrance, lifting the partition and revealing a shorter route back to the exit.
+Send red down one side of that bridge. Then move the carriage across to the other side and send cyan back. Reuse the two mirrors in the high hall to bring both colours into the transformer. Its white output opens the central return duct and the exit.
 
 </details>
 

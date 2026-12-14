@@ -64,23 +64,40 @@ export function levelFour() {
   const partitions = layout.partitions
   for (const { x, z, width } of partitions)
     boundary.push({ a: [x - width / 2, z], b: [x + width / 2, z] })
+  // The two lanes use the same metal screens in the scene and in the ray tracer.
+  for (const { x, z, width, depth } of layout.baffles) {
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([u, v]) => [x + (u * width) / 2, z + (v * depth) / 2])
+    corners.forEach((a, i) => boundary.push({ a, b: corners[(i + 1) % 4] }))
+  }
   const items = [
     { id: 'red', kind: 'emitter', at: [2, -12], color: R, angle: 0 },
     { id: 'lock', kind: 'receiver', at: [15, -18.5], facing: -90, color: R, latch: 'gate' },
     { id: 'gate', kind: 'shutter', at: [24, -6], from: [24, -9], to: [24, -3], latch: 'gate' },
+    {
+      id: 'relay',
+      kind: 'receiver',
+      at: [layout.relay.x, layout.relay.z],
+      facing: 180,
+      color: R,
+      latch: 'cyan',
+    },
     { id: 'cyan', kind: 'emitter', at: [21, 4.6], color: G | B, angle: 90, requires: 'cyan' },
-    ...layout.mirrors.map(({ id, x, z, angle, rail, stop, requires }) => ({
+    ...layout.mirrors.map(({ id, x, z, angle, rail, stop }) => ({
       id,
       kind: 'mirror',
       at: [x, z],
       angle,
       rotatable: true,
-      requires,
       ...(rail
         ? { rail: { axis: rail === 1 ? [1, 0] : [0, 1], stops: [-1.6, 0, 1.6] }, stop: stop + 1 }
         : {}),
     })),
-    { id: 'join', kind: 'fusion', at: [33, 0], out: 180, latch: 'cyan', color: R, outputColor: W },
+    { id: 'join', kind: 'fusion', at: [33, 0], out: 180, outputColor: W },
     { id: 'home', kind: 'receiver', at: [4.6, 0], facing: 180, color: W },
   ]
   return {
@@ -89,6 +106,8 @@ export function levelFour() {
     boundary,
     partitions,
     lintel: layout.lintel,
+    baffles: layout.baffles,
+    cyanHeight: layout.cyanHeight,
     items,
     cameras: layout.cameras,
     requiresMirrors: true,
@@ -141,7 +160,6 @@ export function segments(plan, state, latched) {
   for (const item of plan.items) {
     const { x, z, angle } = pose(item, state)
     const k = item.kind
-    if (k === 'mirror' && item.requires && !latched?.has(item.requires)) continue
     if (k === 'mirror' || k === 'splitter') segs.push(line(item, x, z, angle, half[k]))
     else if (k === 'filter') segs.push(line(item, x, z, angle, half.filter))
     else if (k === 'rack') {
@@ -286,7 +304,7 @@ export function simulate(plan, state = {}, latched = new Set()) {
     result.outputs = outputs
     let latchedNow = false
     for (const item of plan.items) {
-      if (!item.latch || !item.color || latched.has(item.latch)) continue
+      if (item.kind !== 'receiver' || !item.latch || latched.has(item.latch)) continue
       if (result.hits.get(item)?.color === item.color) {
         latched.add(item.latch)
         latchedNow = true

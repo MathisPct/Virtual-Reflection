@@ -667,19 +667,6 @@ body[data-mode='end'] header {
     font-size: 11px;
   }
 }
-#signal {
-  font:
-    13px Chakra,
-    sans-serif;
-  text-shadow: 0 1px 5px #000;
-  color: #dbffff;
-}
-#status:has(#signal:not([hidden])) {
-  background: linear-gradient(90deg, #04101ae6 60%, transparent);
-  padding: 8px 18px 8px 9px;
-  margin: -8px -18px -8px -9px;
-  pointer-events: none;
-}
 .pad.linear {
   display: flex;
   align-self: end;
@@ -688,13 +675,6 @@ body[data-mode='end'] header {
   display: none;
 }
 @media (max-width: 560px) {
-  #status:has(#signal:not([hidden])) {
-    width: calc(100vw - 165px);
-    box-sizing: content-box;
-  }
-  #signal {
-    font-size: 12px;
-  }
   #nav button {
     font-size: 13px;
     padding: 0 10px;

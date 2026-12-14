@@ -148,11 +148,13 @@ export function attachRoom(level, number, models, palette, options) {
     if (direction.lengthSq()) a.facing = facing(direction)
     if (number === 3) a.facing.x = clamp(a.facing.x, -degToRad(10), degToRad(10))
   }
-  // Keep the lock and the transformer in frame on a narrow screen.
+  // Frame one device when a narrow screen cannot show both.
   if (level.plan && options.portrait) {
-    for (const [i, { portraitTx, ty, tz }] of level.plan.cameras.entries()) {
-      if (portraitTx === undefined) continue
-      anchors[i].facing = facing(vec(portraitTx, ty, tz).sub(anchors[i].destination))
+    for (const [i, { tx, ty, tz, portraitTx, portraitTz }] of level.plan.cameras.entries()) {
+      if (portraitTx === undefined && portraitTz === undefined) continue
+      anchors[i].facing = facing(
+        vec(portraitTx ?? tx, ty, portraitTz ?? tz).sub(anchors[i].destination),
+      )
     }
   }
   if (number === 1 && options.portrait) {

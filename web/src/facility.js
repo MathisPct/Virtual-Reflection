@@ -102,22 +102,23 @@ export function architecture(fit, pieces, lights) {
       ),
     )
   }
-  function tile(x, z, base, top, axis = 0) {
+  function tile(x, z, base, top, axis = 0, width = 2.65) {
     const floor = (y, w, d, yaw = 0) =>
       fit('Floor_Tile', vec(x, y - 0.13, z), w, 0.26, d, yaw, true)
     pieces.push(floor(base, 6, 6), fit('Ceil_tech', vec(x, top + 0.13, z), 6, 0.26, 6, 0, true))
     lamp(vec(x, top - 1.1, z), vec(x, top - 3, z))
     if (!axis) return
     const yaw = axis === 1 ? 0 : Math.PI / 2
-    pieces.push(floor(0, 6, 2.65, yaw))
+    const edge = width / 2
+    pieces.push(floor(0, 6, width, yaw))
     for (const s of [-1, 1]) {
       const at = (u, h, v) => (axis === 1 ? vec(x + u, h, z + s * v) : vec(x + s * v, h, z + u))
       pieces.push(
-        box(at(0, -0.24, 1.3), 6, 0.4, 0.18, 'High_tech', yaw),
-        box(at(0, 0.82, 1.32), 6, 0.075, 0.075, 'Copper', yaw),
+        box(at(0, -0.24, edge), 6, 0.4, 0.18, 'High_tech', yaw),
+        box(at(0, 0.82, edge), 6, 0.075, 0.075, 'Copper', yaw),
       )
       for (const u of [-2.88, 0, 2.88])
-        pieces.push(box(at(u, 0.4, 1.32), 0.072, 0.8, 0.072, 'High_tech'))
+        pieces.push(box(at(u, 0.4, edge), 0.072, 0.8, 0.072, 'High_tech'))
     }
   }
   return { wall, rib, tile, lamp }

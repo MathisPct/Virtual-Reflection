@@ -63,8 +63,8 @@ export function emitter(item, p, color) {
     [
       ...parts,
       ...fixed([
-        cylinder(at(p, 0, -1.29, 0), 0.48, 1, 'Copper'),
-        cylinder(at(p, 0, -1.7, 0), 1.53, 0.2, 'High_tech'),
+        cylinder(p.clone().setY((p.y - 0.7) / 2), 0.48, p.y - 0.8, 'Copper'),
+        cylinder(p.clone().setY(0.1), 1.53, 0.2, 'High_tech'),
       ]),
     ],
     {

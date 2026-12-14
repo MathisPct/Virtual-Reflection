@@ -503,16 +503,26 @@ const aligned = {
   bridge: { stop: 1, angle: 45 },
   corner: { angle: 45 },
   return: { angle: 45 },
-  crane: { stop: 1, angle: -45 },
+  crane: { stop: 0, angle: -45 },
   diagonal: { angle: 67.5 },
 }
 
-test('Room 4 has one fixed route, a remembered switch and separate beam paths', () => {
+// Send red past the transformer first. The same two panels later return cyan.
+const outbound = {
+  ...aligned,
+  corner: { angle: 31.7 },
+  diagonal: { angle: 76.7 },
+  crane: { stop: 2, angle: -45 },
+}
+
+test('Room 4 remembers both contacts and separates the three final beam paths', () => {
   const plan = levelFour()
   assert.deepEqual(plan, levelFour())
   assert.equal(simulate(plan).paths.length, 1)
-  assert.ok(!simulate(plan, aligned).solved)
-  const memory = simulate(plan, { fork: { angle: -45 } }).latched
+  assert.ok(!simulate(plan, outbound).latched.size)
+  const gate = simulate(plan, { fork: { angle: -45 } }).latched
+  const memory = simulate(plan, outbound, gate).latched
+  assert.deepEqual([...memory], ['gate', 'cyan'])
   const solution = simulate(plan, aligned, memory)
   assert.ok(solution.solved)
   assert.deepEqual(
@@ -523,37 +533,34 @@ test('Room 4 has one fixed route, a remembered switch and separate beam paths', 
   assert.ok(red.points.every(([, z]) => z < -0.5))
   assert.ok(cyan.points.every(([, z]) => z > 0.5))
   assert.ok(white.points.every(([, z]) => Math.abs(z) < 0.001))
-  for (const id of Object.keys(aligned)) {
+  for (const id of Object.keys(aligned))
     assert.ok(!simulate(plan, { ...aligned, [id]: {} }, memory).solved, id)
-  }
   assert.ok(!simulate(plan).latched.size)
 })
 
-test('Room 4 powers cyan on the first red input and only sends white back', () => {
+test('Room 4 requires the outward and return lanes even with every angle pre-set', () => {
   const plan = levelFour()
-  const gate = simulate(plan, { fork: { angle: -45 } })
-  assert.deepEqual([...gate.latched], ['gate'])
-  assert.deepEqual(
-    gate.paths.map((p) => p.color),
-    [R],
-  )
-  const red = simulate(plan, { ...aligned, return: {} }, gate.latched)
-  assert.deepEqual([...red.latched], ['gate', 'cyan'])
-  const cyan = simulate(plan, { ...aligned, corner: {} }, red.latched)
+  const gate = simulate(plan, { fork: { angle: -45 } }).latched
   const join = plan.items.find((i) => i.id === 'join')
-  for (const [result, color] of [
-    [red, R],
-    [cyan, G | B],
-  ]) {
-    assert.equal(result.hits.get(join).color, color)
-    assert.equal(result.outputs.get(join), 0)
-    assert.deepEqual(
-      result.paths.map((p) => p.color),
-      [R, G | B],
-    )
-    assert.equal(result.solved, false)
+  const direct = simulate(plan, aligned, gate)
+  assert.equal(direct.hits.get(join).color, R)
+  assert.equal(direct.outputs.get(join), 0)
+  assert.equal(direct.paths.length, 1)
+  assert.ok(!direct.solved)
+  for (const stop of [0, 1, 2]) {
+    const charge = simulate(plan, { ...outbound, crane: { stop, angle: -45 } }, gate)
+    assert.equal(charge.latched.has('cyan'), stop === 2)
+    assert.ok(!charge.solved)
   }
-  assert.ok(simulate(plan, aligned, cyan.latched).solved)
+  const memory = simulate(plan, outbound, gate).latched
+  for (const stop of [1, 2]) {
+    const missed = simulate(plan, { ...aligned, crane: { stop, angle: -45 } }, memory)
+    assert.equal(missed.outputs.get(join), 0)
+    assert.ok(!missed.solved)
+  }
+  const cyan = simulate(plan, { ...aligned, corner: {} }, memory)
+  assert.equal(cyan.hits.get(join).color, G | B)
+  assert.equal(cyan.outputs.get(join), 0)
 })
 
 test('Room 4 keeps animated flights below ceilings and the gate lintel in both directions', () => {
@@ -637,19 +644,18 @@ test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t
       assert.ok((a.rotatable ? r.selected : r.active) === a, msg)
     }
     const cam = (i) => visit(r.anchors[i])
-    function turn(id, angle = aligned[id].angle) {
-      const a = r.controls.find((a) => a.key === id)
+    function adjust(id, { angle, stop } = aligned[id]) {
+      const a = panel(id)
       if (r.selected !== a) visit(a)
-      if (a.slide && a.stop !== 1) {
+      if (a.slide && a.stop !== stop) {
         const right = vec().crossVectors(r.camera.getWorldDirection(vec()), vec(0, 1, 0))
         const sign = Math.abs(a.axis.dot(right)) > 0.2 ? Math.sign(a.axis.dot(right)) : 1
-        r.change((1 - a.stop) * sign, 0, 0)
-        assert.equal(a.stop, 1)
+        const steps = stop - a.stop
+        for (let n = 0; n < Math.abs(steps); n++) r.change(Math.sign(steps) * sign, 0, 0)
+        assert.equal(a.stop, stop)
       }
       r.change(0, 0, angle + (a.rotor.rotation.y * 180) / Math.PI)
-      assert.ok(r.result.lit.has(a), id)
     }
-    const objective = () => r.physics.objective(r.result, r.active)
     const panel = (id) => r.controls.find((a) => a.key === id)
     function framed(id) {
       const p = r.actors
@@ -658,7 +664,6 @@ test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t
         .project(r.camera)
       assert.ok(Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.9 && p.z > 0 && p.z < 1, id)
     }
-    assert.match(objective(), /faisceau rouge/)
     assert.ok(r.project(r.anchors[1]))
     // The entrance partition leaves just one camera and no puzzle controls.
     for (const target of [...r.anchors.slice(2), ...r.controls])
@@ -667,52 +672,56 @@ test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t
     assert.ok(r.project(r.anchors[2]))
     cam(2)
     assert.equal(lookAt(r, r.anchors[11]), null)
-    assert.equal(lookAt(r, panel('bridge')), null)
-    r.clicked(panel('bridge'))
-    assert.equal(r.selected, null)
+    assert.ok(lookAt(r, panel('bridge')))
     cam(4)
     assert.equal(lookAt(r, r.anchors[5]), null)
     r.clicked(r.anchors[5])
     assert.equal(r.active.id, 4)
     cam(3)
-    assert.match(objective(), /verrou/)
     framed('lock')
     if (w > h) framed('red')
     assert.ok(r.project(panel('fork')))
-    turn('fork', -45)
+    adjust('fork', { angle: -45 })
     assert.ok(r.result.latched.has('gate'))
     assert.equal(r.result.paths.length, 1)
-    assert.equal(lookAt(r, panel('bridge')), null)
-    assert.match(objective(), /Grille ouverte/)
     r.tick(1.5)
-    turn('fork')
+    adjust('fork')
     cam(4)
     assert.ok(r.project(panel('bridge')))
-    turn('bridge')
+    adjust('bridge')
     cam(5)
     cam(6)
     assert.ok(r.project(panel('corner')))
     assert.equal(lookAt(r, panel('diagonal')), null)
-    turn('corner')
-    assert.ok(!r.result.unlocked)
-    assert.match(objective(), /cyan/)
-    assert.equal(r.result.paths.length, 2)
+    adjust('corner')
+    assert.equal(r.result.inputs, R)
+    assert.equal(r.result.paths.length, 1)
     cam(7)
     framed('join')
     if (w > h) framed('diagonal')
+    adjust('corner', outbound.corner)
+    assert.ok(r.result.lit.has(panel('diagonal')))
     cam(10)
+    adjust('diagonal', outbound.diagonal)
     cam(8)
-    assert.match(objective(), /passerelle/)
     assert.ok(r.project(r.anchors[9]))
+    adjust('crane', outbound.crane)
+    assert.ok(r.result.latched.has('cyan'))
+    assert.equal(r.result.paths.length, 2)
     cam(9)
-    assert.ok(r.project(panel('return')))
-    turn('return')
+    framed('return')
+    if (w > h) framed('relay')
+    adjust('return')
     cam(8)
-    assert.ok(r.project(panel('crane')))
-    turn('crane')
+    adjust('crane')
+    // Even while the beams oppose each other, their optical planes differ.
+    const [red, cyan] = r.result.paths
+    assert.ok(red.every((p) => p.y === 1.8))
+    assert.ok(cyan.every((p) => p.y > 2))
     cam(10)
-    assert.ok(r.project(panel('diagonal')))
-    turn('diagonal')
+    adjust('diagonal')
+    cam(7)
+    adjust('corner')
     assert.ok(r.result.unlocked)
     r.change(0, 0, 20)
     assert.ok(!r.result.unlocked)
@@ -720,9 +729,7 @@ test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t
     r.change(0, 0, -20)
     r.teleport(r.exit)
     assert.ok(!r.travelling)
-    assert.match(objective(), /blanc/)
-    for (const i of [7, 11, 2, 1]) cam(i)
-    assert.match(objective(), /porte ouverte/)
+    for (const i of [11, 2, 1]) cam(i)
     visit(r.exit)
     assert.equal(exits, 1)
   }

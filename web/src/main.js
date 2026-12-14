@@ -152,12 +152,10 @@ function help() {
     '<h2>Comment jouer</h2>' +
     '<p>Guide le laser jusqu’au <b>récepteur</b> en traversant tous les miroirs reliés à la porte. Chaque témoin passe au cyan quand il reçoit le faisceau.</p>' +
     '<p><b>Explorer</b> — Fais glisser la vue. Repère une caméra dans le décor et sélectionne-la pour t’y téléporter. Regarde aussi au-dessus de toi.</p>' +
-    '<p><b>Piloter</b> — Sélectionne un miroir ou l’émetteur. Utilise les flèches pour le déplacer et les boutons de rotation pour le faire pivoter. Un appui bref affine l’angle. Touche le décor pour relâcher.</p>' +
+    '<p><b>Piloter</b> — Sélectionne un miroir ou l’émetteur. Utilise les flèches pour le déplacer et les boutons de rotation pour le faire pivoter. Sur un rail, chaque pression déplace le miroir d’un cran. Un appui bref affine l’angle. Touche le décor pour relâcher.</p>' +
     (touch
       ? ''
       : '<p><b>Clavier</b> — ZQSD / WASD ou flèches pour déplacer, A / Q et E ou glisser avec le clic droit pour tourner. Maj ralentit. Échap ou L ouvre la pause.</p>') +
-    '<p><b>Salle 4</b> — Le verrou rouge mémorise le passage du laser. Son câble relie le miroir sur rail à la grille. Les flèches déplacent les miroirs sur rail, un cran à la fois.</p>' +
-    '<p>Le premier rayon rouge qui atteint le transformateur active la source cyan. Chacun des deux voyants indique quelle couleur arrive. Ensemble, elles donnent du blanc. Ramène la lumière blanche au récepteur de l’entrée.</p>' +
     '<p>Quand tous les témoins brillent, rejoins la <b>sortie</b>.</p>'
   previousMenu = back
   action('Retour', back)
@@ -205,7 +203,6 @@ function update(result, previous) {
   )
   lights.forEach((el, i) => el.classList.toggle('lit', result.lit.has(room.physics.required[i])))
   $('leave').hidden = !result.unlocked || !!room.level.plan
-  if (room.level.plan) $('signal').textContent = room.physics.objective(result, room.active)
   if (result.unlocked && !previous?.unlocked) {
     solved |= 1 << (level - 1)
     save('solved', solved)
@@ -268,8 +265,7 @@ const callbacks = {
   update,
   next,
   calm: () => calm,
-  transit: (view) => {
-    if (room.level.plan) $('signal').textContent = room.physics.objective(room.result, view)
+  transit: () => {
     sound.jump()
     hover = null
     dirty = true
@@ -286,7 +282,6 @@ function play(number) {
     portrait: innerWidth < innerHeight,
   })
   $('levelLabel').textContent = 'Salle ' + pad(level)
-  $('signal').hidden = !data.plan
   $('panel').hidden = true
   $('sensors').replaceChildren()
   $('sensors').hidden = !!data.plan

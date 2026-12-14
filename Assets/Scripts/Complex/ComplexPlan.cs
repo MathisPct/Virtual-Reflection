@@ -13,6 +13,9 @@ namespace VirtualReflection
         public string[] map;
         public Lintel lintel;
         public Partition[] partitions;
+        public Baffle[] baffles;
+        public Contact relay;
+        public float cyanHeight;
         public Eye[] cameras;
         public Panel[] mirrors;
 
@@ -29,15 +32,27 @@ namespace VirtualReflection
         }
 
         [Serializable]
+        public sealed class Contact
+        {
+            public float x, z;
+        }
+
+        [Serializable]
+        public sealed class Baffle
+        {
+            public float x, z, width, depth, height, bottom;
+        }
+
+        [Serializable]
         public sealed class Eye
         {
-            public float x, y, z, tx, ty, tz, portraitTx;
+            public float x, y, z, tx, ty, tz, portraitTx, portraitTz;
         }
 
         [Serializable]
         public sealed class Panel
         {
-            public string id, requires;
+            public string id;
             public float x, z, angle;
             public int rail, stop;
             public Vector2 Axis => rail == 1 ? Vector2.UnitX : rail == 2 ? Vector2.UnitY : Vector2.Zero;

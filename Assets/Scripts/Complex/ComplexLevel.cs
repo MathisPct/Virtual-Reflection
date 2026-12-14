@@ -14,7 +14,8 @@ namespace VirtualReflection
         private static readonly int[] RGB = { 0x303443,0xff3527,0x35ff66,0xffdc27,0x447aff,0xff46dd,0x23edff,0xfffaff };
         private readonly Material[] colors = new Material[8];
         private WorkshopPart latch, receiver, transformer;
-        private Renderer cable, secondSource;
+        private Renderer secondSource;
+        private readonly List<Renderer> cable = new List<Renderer>();
         private readonly Renderer[] ports = new Renderer[2];
         private Transform shutter, exit, window;
         private ComplexPlan plan;
@@ -25,6 +26,8 @@ namespace VirtualReflection
         private Vector3 departure;
         private float travel, duration, initialPitch, initialYaw;
         private WorkshopPart[] panels;
+        private float[] lifts;
+        private bool AtExit => views[current].eye.x < 18 && views[current].eye.z > -3;
         private readonly List<LineRenderer> paths = new List<LineRenderer>();
         private readonly List<(Vector3 eye, Quaternion rotation, Transform rig)> views =
             new List<(Vector3, Quaternion, Transform)>();
@@ -51,6 +54,7 @@ namespace VirtualReflection
             plan = JsonUtility.FromJson<ComplexPlan>(Resources.Load<TextAsset>("Level4").text);
             circuit = new ComplexCircuit(plan);
             panels = new WorkshopPart[plan.mirrors.Length];
+            lifts = new float[panels.Length];
             eye = GetComponent<Camera>();
             transit = GetComponent<TeleportTransitEffect>();
             eye.fieldOfView = 63;
@@ -125,14 +129,17 @@ namespace VirtualReflection
                     foreach (float y in new[] {edge.bottom+.28f,edge.top-.34f})
                     {
                         Part(p-dir*.2f+Vector3.up*y,new Vector3(1.99f,.57f,.44f),metal,a);
-                        Part(p-dir*.43f+Vector3.up*y,new Vector3(1.85f,.045f,.045f),cyan,a);
+                        if (i == 0 && y > edge.top-1 && edge.top > 0)
+                            Part(p-dir*.43f+Vector3.up*y,new Vector3(1.64f,.045f,.045f),cyan,a);
                         Part(p-dir*.42f+Vector3.up*(y+.17f),new Vector3(1.93f,.08f,.08f),copper,a);
                     }
                 }
             }
 
             // Red bridge, glass return duct and entrance portal.
-            Part(new Vector3(24,.25f,-3),new Vector3(12,7.9f,.22f),wall);
+            foreach (var partition in plan.partitions)
+                Part(new Vector3(partition.x,.25f,partition.z),new Vector3(partition.width,7.9f,.22f),wall);
+            Part(new Vector3(8,2.1f,3),new Vector3(.18f,4.2f,.6f),copper);
             for (int s = -1; s <= 1; s+=2)
             {
                 Part(new Vector3(18,2.1f,2.52f*s),new Vector3(.38f,4.2f,1),wall);
@@ -153,6 +160,7 @@ namespace VirtualReflection
             Part(new Vector3(24,2.76f,-6),new Vector3(.27f,.1f,6),red).SetParent(shutter);
             Lamp(new Vector3(1.5f,3.35f,.2f),true);
             Lamp(new Vector3(15.8f,3,-16.5f),true);
+            Lamp(new Vector3(15.8f,3.64f,-6.8f),true);
             Lamp(new Vector3(33,6.1f,-3.6f),true);
             Lamp(new Vector3(39,4.45f,7.5f),true);
 
@@ -160,14 +168,14 @@ namespace VirtualReflection
             secondSource = Source(new Vector3(21,BeamHeight,4.6f),Vector3.forward,6);
             latch = Sensor(new Vector3(15,BeamHeight,-18.5f),Vector3.back,1);
             receiver = Sensor(new Vector3(4.6f,BeamHeight,0),Vector3.left,7);
-            cable = Part(new Vector3(16.6f,.03f,-12.25f),new Vector3(.12f,.03f,12.5f),red).GetComponent<Renderer>();
-            Part(new Vector3(15.8f,.03f,-18.5f),new Vector3(1.6f,.03f,.12f),copper);
-            Part(new Vector3(20.3f,.03f,-6),new Vector3(7.4f,.03f,.12f),copper);
+            cable.Add(Part(new Vector3(17.24f,.03f,-12.25f),new Vector3(.068f,.025f,12.5f),copper).GetComponent<Renderer>());
+            cable.Add(Part(new Vector3(16.12f,.03f,-18.5f),new Vector3(2.3f,.025f,.068f),copper).GetComponent<Renderer>());
+            cable.Add(Part(new Vector3(20.62f,.03f,-6),new Vector3(6.82f,.025f,.068f),copper).GetComponent<Renderer>());
             var join = new Vector3(33,BeamHeight,0);
             transformer = Instantiate(combinerPrefab,join,Quaternion.identity);
             transformer.transform.localScale = Vector3.one*1.35f;
             for (int i = 0; i < ports.Length; i++)
-                ports[i] = Part(join+new Vector3(0,.72f,(i-.5f)*.42f),new Vector3(.26f,.13f,.26f),metal).GetComponent<Renderer>();
+                ports[i] = Part(join+new Vector3(0,.68f,(i-.5f)*1.13f),new Vector3(.78f,.1f,.13f),metal).GetComponent<Renderer>();
 
             for (int i = 0; i < panels.Length; i++)
             {
@@ -176,6 +184,7 @@ namespace VirtualReflection
                 if (m.rail != 0) Track(p-Vector3.up*1.67f, World(m.Axis,0),4.9f);
                 else Pedestal(p);
                 panels[i] = Instantiate(mirrorPrefab,p,Quaternion.identity);
+                lifts[i] = circuit.Raised(i) ? 1 : 0;
             }
             foreach (var c in plan.cameras)
             {
@@ -183,7 +192,8 @@ namespace VirtualReflection
                 foreach (var t in plan.Tiles())
                     if (Mathf.Abs(t.center.X-c.x) <= 3 && Mathf.Abs(t.center.Y-c.z) <= 3)
                         ceiling = t.top;
-                View(new Vector3(c.x,c.y,c.z),new Vector3(c.tx,c.ty,c.tz),ceiling);
+                float tx = Screen.width < Screen.height && c.portraitTx != 0 ? c.portraitTx : c.tx;
+                View(new Vector3(c.x,c.y,c.z),new Vector3(tx,c.ty,c.tz),ceiling);
             }
         }
 
@@ -201,7 +211,6 @@ namespace VirtualReflection
             Pedestal(p);
             var sensor = Instantiate(contactPrefab,p,Quaternion.FromToRotation(Vector3.right,dir));
             sensor.Bands(colors[color]);
-            Part(p+Vector3.up*1.33f,new Vector3(1.22f,.1f,.63f),colors[color]);
             return sensor;
         }
 
@@ -213,7 +222,6 @@ namespace VirtualReflection
             {
                 var edge = p + (alongX ? Vector3.forward : Vector3.right)*(1.35f*s);
                 Part(edge + Vector3.up, new Vector3(6,.09f,.09f), copper, a);
-                Part(edge + Vector3.up*.15f, new Vector3(6,.035f,.055f), cyan, a);
                 for (int i = -1; i <= 1; i++)
                     Part(edge + Vector3.up*.48f + (alongX ? Vector3.right : Vector3.forward)*(2.9f*i),
                         new Vector3(.09f,1,.09f), copper);
@@ -248,18 +256,25 @@ namespace VirtualReflection
             var renderers = model.GetComponentsInChildren<Renderer>();
             var bounds = renderers[0].bounds;
             foreach (var part in renderers) bounds.Encapsulate(part.bounds);
-            float scale = 1.22f / bounds.size.y;
+            float scale = 1.06f / bounds.size.y;
             model.localScale *= scale;
             model.localPosition = (model.localPosition - bounds.center) * scale;
             rig.position = position;
             rig.forward = Vector3.ProjectOnPlane(target - position, Vector3.up);
-            rig.gameObject.AddComponent<BoxCollider>().size = new Vector3(1.1f, 1.26f, 1.1f);
-            float arm = ceiling - position.y - .55f;
-            Part(position + Vector3.up * (.55f + arm/2), new Vector3(.13f, arm/2, .13f),
+            rig.gameObject.AddComponent<BoxCollider>().size = new Vector3(.96f, 1.1f, .96f);
+            float arm = ceiling - position.y - .43f;
+            Part(position + Vector3.up * (.43f + arm/2), new Vector3(.13f, arm/2, .13f),
                 metal, 0, PrimitiveType.Cylinder).SetParent(rig);
-            Part(position + Vector3.up * .51f, new Vector3(.88f, .033f, .88f),
+            Part(position + Vector3.up * .4f, new Vector3(.71f, .025f, .71f),
                 cyan, 0, PrimitiveType.Cylinder).SetParent(rig);
             views.Add((position, Quaternion.LookRotation(target-position), rig));
+        }
+
+        private void PositionPanel(int i)
+        {
+            float height = Mathf.SmoothStep(-1.4f, BeamHeight, lifts[i]);
+            panels[i].transform.SetPositionAndRotation(World(circuit.Position(i),height),
+                Quaternion.Euler(0,-circuit.Angles[i],0));
         }
 
         private void Refresh()
@@ -269,16 +284,15 @@ namespace VirtualReflection
             for (int i = 0; i < panels.Length; i++)
             {
                 if (circuit.Lit[i]) lit++;
-                panels[i].transform.SetPositionAndRotation(World(circuit.Position(i),BeamHeight),
-                    Quaternion.Euler(0,-circuit.Angles[i],0));
-                panels[i].Light(circuit.Lit[i] ? cyan : red);
+                PositionPanel(i);
+                panels[i].Light(circuit.Lit[i] ? cyan : colors[0]);
             }
             latch.Light(circuit.Latched ? cyan : red);
-            cable.sharedMaterial = circuit.Latched ? cyan : red;
-            secondSource.sharedMaterial = colors[circuit.Latched ? 6 : 0];
+            foreach (var segment in cable) segment.sharedMaterial = circuit.Latched ? amber : copper;
+            secondSource.sharedMaterial = colors[circuit.CyanEnabled ? 6 : 0];
             transformer.Light(colors[circuit.Output]);
-            ports[0].sharedMaterial = colors[circuit.Output == 0 ? 0 : 7];
-            ports[1].sharedMaterial = colors[circuit.Output == 7 ? 7 : 0];
+            ports[0].sharedMaterial = colors[circuit.Inputs & 1];
+            ports[1].sharedMaterial = colors[circuit.Inputs & 6];
             receiver.Light(circuit.Solved ? cyan : colors[circuit.Received]);
             Progress = (lit+(circuit.Latched ? 1 : 0)+(circuit.Solved ? 1 : 0))/(panels.Length+2f);
             while (paths.Count < circuit.Paths.Count)
@@ -346,7 +360,7 @@ namespace VirtualReflection
         {
             var guiPoint = new Vector2(mouse.x, Screen.height - mouse.y);
             bool overMenu = new Rect(Screen.width-98, 12, 86, 40).Contains(guiPoint)
-                || (circuit.Solved && eye.transform.position.x < 18 && new Rect(Screen.width-136, Screen.height-60, 124, 42).Contains(guiPoint));
+                || (circuit.Solved && AtExit && new Rect(Screen.width-136, Screen.height-60, 124, 42).Contains(guiPoint));
             if (overMenu)
             {
                 reticle.SetActive(false);
@@ -370,7 +384,7 @@ namespace VirtualReflection
                 if (click)
                 {
                     for (int i = 0; i < panels.Length; i++)
-                        if (hit.transform.IsChildOf(panels[i].transform)) selected = i;
+                        if (lifts[i] == 1 && hit.transform.IsChildOf(panels[i].transform)) selected = i;
                 }
             }
             reticle.SetActive(false);
@@ -388,6 +402,12 @@ namespace VirtualReflection
             }
             if (paused) { reticle.SetActive(false); return; }
 
+            for (int i = 0; i < panels.Length; i++)
+            {
+                if (lifts[i] == 1 || !circuit.Raised(i)) continue;
+                lifts[i] = Mathf.Min(1, lifts[i] + Time.deltaTime);
+                PositionPanel(i);
+            }
             var p = shutter.position;
             p.y = Mathf.MoveTowards(p.y,circuit.Latched ? -1.5f : 1.45f,2.36f*Time.deltaTime);
             shutter.position = p;
@@ -434,7 +454,7 @@ namespace VirtualReflection
                     GUILayout.Label("SALLE 04");
                     GUILayout.Label("Repère les caméras suspendues. Clic gauche pour les rejoindre. Glisse avec le bouton central pour regarder autour de toi.");
                     GUILayout.Label("Règle les miroirs avec A ou Q et E. Les flèches déplacent les miroirs sur rail.");
-                    GUILayout.Label("Le verrou garde la lumière en mémoire et ouvre la grille. Suis son câble. Réunis le rouge et le cyan pour ramener de la lumière blanche à l’entrée.");
+                    GUILayout.Label("Le verrou garde la lumière en mémoire. Le rouge active la source cyan en atteignant le transformateur. Réunis les deux couleurs pour ramener du blanc à l’entrée.");
                     if (GUILayout.Button("Retour", GUILayout.Height(30))) guide = false;
                     GUILayout.EndArea();
                     return;
@@ -458,12 +478,8 @@ namespace VirtualReflection
                 return;
             }
 
-            string goal = circuit.Solved ? "Suis le rayon blanc vers l’entrée." :
-                !circuit.Latched ? "Éclaire le verrou rouge." :
-                circuit.Output == 1 ? "Amène le rayon cyan au transformateur." :
-                circuit.Output == 6 ? "Amène le rayon rouge au transformateur." :
-                circuit.Output == 7 ? "Vérifie les miroirs restés éteints." :
-                "Réunis les deux rayons dans le transformateur.";
+            var view = views[current].eye;
+            string goal = circuit.Objective(new Point(view.x, view.z));
             GUI.Box(new Rect(12,12,Mathf.Min(420,Screen.width-125),60), "SALLE 04\n"+goal);
             if (GUI.Button(new Rect(Screen.width-98,12,86,40), "Pause")) paused = true;
             if (transit.IsActive) return;
@@ -473,7 +489,7 @@ namespace VirtualReflection
                 if (plan.mirrors[selected].rail != 0) hint += "   /   Rail " + (circuit.Stops[selected]+2) + " · flèches";
                 GUI.Box(new Rect(12,Screen.height-59,Mathf.Min(540,Screen.width-160),40),hint);
             }
-            if (circuit.Solved && eye.transform.position.x < 18 && GUI.Button(new Rect(Screen.width-136,Screen.height-60,124,42), "Sortir"))
+            if (circuit.Solved && AtExit && GUI.Button(new Rect(Screen.width-136,Screen.height-60,124,42), "Sortir"))
                 SceneManager.LoadScene("GameEnded");
         }
     }

@@ -51,11 +51,13 @@ The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** 
 <details>
 <summary>How the circuit works</summary>
 
-Light the red lock. Its cable signals that the gate has opened, so the first mirror can now redirect the same beam down the other passage. Guide red and cyan into the transformer. White light returns through the central duct to the entrance. The partition rises to reveal a shorter route back to the exit.
+Light the red lock. The gate opens and a mirror rises onto its rail. The lock stays on when you redirect the original beam across the bridge.
+
+The first red input at the transformer brings the cyan source and its three mirrors online. Each input has its own indicator. Only both colours together produce a white beam. It travels through the central duct to the entrance, lifting the partition and revealing a shorter route back to the exit.
 
 </details>
 
-Unity and Three.js share [the floor plan, camera poses and mirror positions](Assets/Resources/Level4.json). Each cell spans six metres. A dot marks a standard bay, a dash a bridge, an H a double-height bay and a space a solid area. The layout and starting angles are fixed. Restarting resets the gate and all six mirrors.
+Unity and Three.js share [the floor plan, partitions, camera poses and mirror positions](Assets/Resources/Level4.json). Each cell spans six metres. A dot marks a standard bay, a dash a bridge, an H a double-height bay and a space a solid area. The layout and starting angles are fixed. Restarting resets the gate and all six mirrors.
 
 In Unity, **Tools → Virtual Reflection → Check level 4** verifies the optical circuit. In `web/`, `npm test` also follows visible cameras in landscape and portrait and checks the shortcut back to the exit.
 

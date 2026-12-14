@@ -60,27 +60,38 @@ export function levelFour() {
       a: [x - 3 * dz, z - 3 * dx],
       b: [x + 3 * dz, z + 3 * dx],
     }))
-  // The return duct runs beside the outgoing red bridge, behind a solid partition.
-  boundary.push({ a: [18, -3], b: [30, -3] })
+  // Keep the white return duct separate from both coloured beams.
+  const partitions = layout.partitions
+  for (const { x, z, width } of partitions)
+    boundary.push({ a: [x - width / 2, z], b: [x + width / 2, z] })
   const items = [
     { id: 'red', kind: 'emitter', at: [2, -12], color: R, angle: 0 },
     { id: 'lock', kind: 'receiver', at: [15, -18.5], facing: -90, color: R, latch: 'gate' },
     { id: 'gate', kind: 'shutter', at: [24, -6], from: [24, -9], to: [24, -3], latch: 'gate' },
-    { id: 'cyan', kind: 'emitter', at: [21, 4.6], color: G | B, angle: 90, requires: 'gate' },
-    ...layout.mirrors.map(({ id, x, z, angle, rail, stop }) => ({
+    { id: 'cyan', kind: 'emitter', at: [21, 4.6], color: G | B, angle: 90, requires: 'cyan' },
+    ...layout.mirrors.map(({ id, x, z, angle, rail, stop, requires }) => ({
       id,
       kind: 'mirror',
       at: [x, z],
       angle,
       rotatable: true,
+      requires,
       ...(rail
         ? { rail: { axis: rail === 1 ? [1, 0] : [0, 1], stops: [-1.6, 0, 1.6] }, stop: stop + 1 }
         : {}),
     })),
-    { id: 'join', kind: 'fusion', at: [33, 0], out: 180 },
+    { id: 'join', kind: 'fusion', at: [33, 0], out: 180, latch: 'cyan', color: R, outputColor: W },
     { id: 'home', kind: 'receiver', at: [4.6, 0], facing: 180, color: W },
   ]
-  return { tiles, walls, boundary, items, cameras: layout.cameras, requiresMirrors: true }
+  return {
+    tiles,
+    walls,
+    boundary,
+    partitions,
+    items,
+    cameras: layout.cameras,
+    requiresMirrors: true,
+  }
 }
 
 // --- Optics ----------------------------------------------------------------
@@ -129,6 +140,7 @@ export function segments(plan, state, latched) {
   for (const item of plan.items) {
     const { x, z, angle } = pose(item, state)
     const k = item.kind
+    if (k === 'mirror' && item.requires && !latched?.has(item.requires)) continue
     if (k === 'mirror' || k === 'splitter') segs.push(line(item, x, z, angle, half[k]))
     else if (k === 'filter') segs.push(line(item, x, z, angle, half.filter))
     else if (k === 'rack') {
@@ -264,6 +276,7 @@ export function simulate(plan, state = {}, latched = new Set()) {
         const h = result.hits.get(item)
         let out = h?.color ?? 0
         if (item.kind === 'fusion' && h?.count > capacity) out = 0
+        if (item.outputColor && out !== item.outputColor) out = 0
         if ((outputs.get(item) ?? 0) !== out) changed = true
         outputs.set(item, out)
       }
@@ -272,7 +285,7 @@ export function simulate(plan, state = {}, latched = new Set()) {
     result.outputs = outputs
     let latchedNow = false
     for (const item of plan.items) {
-      if (item.kind !== 'receiver' || !item.latch || latched.has(item.latch)) continue
+      if (!item.latch || !item.color || latched.has(item.latch)) continue
       if (result.hits.get(item)?.color === item.color) {
         latched.add(item.latch)
         latchedNow = true

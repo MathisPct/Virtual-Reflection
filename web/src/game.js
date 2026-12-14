@@ -124,6 +124,13 @@ export function attachRoom(level, number, models, palette, options) {
     if (direction.lengthSq()) a.facing = facing(direction)
     if (number === 3) a.facing.x = clamp(a.facing.x, -degToRad(10), degToRad(10))
   }
+  // Keep the lock and the transformer in frame on a narrow screen.
+  if (level.plan && options.portrait) {
+    for (const [i, { portraitTx, ty, tz }] of level.plan.cameras.entries()) {
+      if (portraitTx === undefined) continue
+      anchors[i].facing = facing(vec(portraitTx, ty, tz).sub(anchors[i].destination))
+    }
+  }
   if (number === 1 && options.portrait) {
     const target = anchors.find((a) => a.type === 'camera' && a.id === 1)
     spawn.facing = facing(target.center.clone().sub(spawn.destination))
@@ -133,14 +140,15 @@ export function attachRoom(level, number, models, palette, options) {
     pitch = spawn.facing.x
   if (level.plan) spawn.root.visible = false
   function select(a) {
-    if (selected === a) return
+    if (selected === a || a?.disabled) return
     const previous = selected
     if (selected?.focus) selected.focus.visible = false
     selected = a
     if (a) a.focus.visible = true
     options.selection(a, previous)
   }
-  const exitReady = () => room.result.unlocked && (!level.plan || camera.position.x < 18)
+  const exitReady = () =>
+    room.result.unlocked && (!level.plan || (camera.position.x < 18 && camera.position.z > -3))
   function teleport(a, remember = true) {
     if (flight || a === current || !a || (a === exit && !exitReady())) return
     if (remember) history.push(current)
@@ -179,14 +187,15 @@ export function attachRoom(level, number, models, palette, options) {
   }
   const screenPosition = vec()
   function project(a) {
-    if (flight || a === current || (level.plan && a === exit && !exitReady())) return null
+    if (flight || a.disabled || a === current || (level.plan && a === exit && !exitReady()))
+      return null
     const p = screenPosition.copy(a.center).project(camera)
     if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 0.98 || Math.abs(p.y) > 0.96) return null
     if (lineBlocked(blocks, camera.position, a.center, true)) return null
     const x = (0.5 + p.x * 0.5) * innerWidth
     const y = (0.5 - p.y * 0.5) * innerHeight
-    // A nearer camera or mirror can hide a camera even in an open corridor.
-    if (level.plan && anchors.includes(a) && pick(x, y) !== a) return null
+    // A nearer camera or mirror can hide a target even in an open corridor.
+    if (level.plan && pick(x, y) !== a) return null
     return { x, y }
   }
   function pick(x, y) {
@@ -194,7 +203,7 @@ export function attachRoom(level, number, models, palette, options) {
     let target = null,
       nearest = Infinity
     for (const a of targets) {
-      if (a === current || (a === exit && !exitReady())) continue
+      if (a.disabled || a === current || (a === exit && !exitReady())) continue
       const hit = raycaster.ray.intersectBox(a.bounds, point)
       if (!hit) continue
       const distance = point.distanceTo(camera.position)
@@ -321,6 +330,7 @@ export function attachRoom(level, number, models, palette, options) {
     project,
     pick,
     change,
+    exitReady,
     previous() {
       if (!flight) teleport(history.pop() || spawn, false)
     },

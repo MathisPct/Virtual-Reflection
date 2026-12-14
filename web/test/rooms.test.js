@@ -529,6 +529,33 @@ test('Room 4 has one fixed route, a remembered switch and separate beam paths', 
   assert.ok(!simulate(plan).latched.size)
 })
 
+test('Room 4 powers cyan on the first red input and only sends white back', () => {
+  const plan = levelFour()
+  const gate = simulate(plan, { fork: { angle: -45 } })
+  assert.deepEqual([...gate.latched], ['gate'])
+  assert.deepEqual(
+    gate.paths.map((p) => p.color),
+    [R],
+  )
+  const red = simulate(plan, { ...aligned, return: {} }, gate.latched)
+  assert.deepEqual([...red.latched], ['gate', 'cyan'])
+  const cyan = simulate(plan, { ...aligned, corner: {} }, red.latched)
+  const join = plan.items.find((i) => i.id === 'join')
+  for (const [result, color] of [
+    [red, R],
+    [cyan, G | B],
+  ]) {
+    assert.equal(result.hits.get(join).color, color)
+    assert.equal(result.outputs.get(join), 0)
+    assert.deepEqual(
+      result.paths.map((p) => p.color),
+      [R, G | B],
+    )
+    assert.equal(result.solved, false)
+  }
+  assert.ok(simulate(plan, aligned, cyan.latched).solved)
+})
+
 test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t) => {
   t.after(() => {
     delete globalThis.innerWidth
@@ -574,35 +601,69 @@ test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t
       r.change(0, 0, angle + (a.rotor.rotation.y * 180) / Math.PI)
       assert.ok(r.result.lit.has(a), id)
     }
+    const objective = () => r.physics.objective(r.result, r.active)
+    const panel = (id) => r.controls.find((a) => a.key === id)
+    function framed(id) {
+      const p = r.actors
+        .find((a) => a.key === id)
+        .center.clone()
+        .project(r.camera)
+      assert.ok(Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.9 && p.z > 0 && p.z < 1, id)
+    }
+    assert.match(objective(), /faisceau rouge/)
     assert.ok(r.project(r.anchors[1]))
+    // The entrance partition leaves just one camera and no puzzle controls.
+    for (const target of [...r.anchors.slice(2), ...r.controls])
+      assert.equal(lookAt(r, target), null)
     cam(1)
     assert.ok(r.project(r.anchors[2]))
     cam(2)
-    assert.equal(lookAt(r, r.anchors[13]), null)
-    cam(5)
-    assert.equal(lookAt(r, r.anchors[6]), null)
-    r.clicked(r.anchors[6])
-    assert.equal(r.active.id, 5)
-    cam(3)
+    assert.equal(lookAt(r, r.anchors[11]), null)
+    assert.equal(lookAt(r, panel('bridge')), null)
+    r.clicked(panel('bridge'))
+    assert.equal(r.selected, null)
     cam(4)
+    assert.equal(lookAt(r, r.anchors[5]), null)
+    r.clicked(r.anchors[5])
+    assert.equal(r.active.id, 4)
+    cam(3)
+    assert.match(objective(), /verrou/)
+    framed('lock')
+    if (w > h) framed('red')
+    assert.ok(r.project(panel('fork')))
     turn('fork', -45)
     assert.ok(r.result.latched.has('gate'))
+    assert.equal(r.result.paths.length, 1)
+    assert.equal(lookAt(r, panel('bridge')), null)
+    assert.match(objective(), /Grille ouverte/)
+    r.tick(1.5)
     turn('fork')
-    cam(3)
-    cam(5)
+    cam(4)
+    assert.ok(r.project(panel('bridge')))
     turn('bridge')
+    cam(5)
     cam(6)
-    cam(7)
+    assert.ok(r.project(panel('corner')))
+    assert.equal(lookAt(r, panel('diagonal')), null)
     turn('corner')
     assert.ok(!r.result.unlocked)
+    assert.match(objective(), /cyan/)
+    assert.equal(r.result.paths.length, 2)
+    cam(7)
+    framed('join')
+    if (w > h) framed('diagonal')
+    cam(10)
     cam(8)
+    assert.match(objective(), /passerelle/)
+    assert.ok(r.project(r.anchors[9]))
     cam(9)
-    cam(10)
-    cam(11)
+    assert.ok(r.project(panel('return')))
     turn('return')
-    cam(10)
+    cam(8)
+    assert.ok(r.project(panel('crane')))
     turn('crane')
-    cam(12)
+    cam(10)
+    assert.ok(r.project(panel('diagonal')))
     turn('diagonal')
     assert.ok(r.result.unlocked)
     r.change(0, 0, 20)
@@ -611,7 +672,9 @@ test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t
     r.change(0, 0, -20)
     r.teleport(r.exit)
     assert.ok(!r.travelling)
-    for (const i of [8, 13, 2, 1]) cam(i)
+    assert.match(objective(), /blanc/)
+    for (const i of [7, 11, 2, 1]) cam(i)
+    assert.match(objective(), /porte ouverte/)
     visit(r.exit)
     assert.equal(exits, 1)
   }

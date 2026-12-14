@@ -15,7 +15,9 @@ namespace VirtualReflection
         public readonly List<Vector2[]> Paths = new List<Vector2[]>();
         public bool Latched { get; private set; }
         public bool Solved { get; private set; }
-        public int Output { get; private set; }
+        public bool CyanEnabled { get; private set; }
+        public int Inputs { get; private set; }
+        public int Output => Inputs == 7 ? 7 : 0;
         public int Received { get; private set; }
         private readonly ComplexPlan plan;
         private readonly List<Edge> walls = new List<Edge>();
@@ -29,7 +31,8 @@ namespace VirtualReflection
             foreach (var wall in plan.Walls())
                 if (wall.bottom < ComplexPlan.BeamHeight && wall.top > ComplexPlan.BeamHeight)
                     walls.Add(new Edge(wall.center, Perpendicular(wall.normal)*3));
-            walls.Add(new Edge(new Vector2(24,-3), Vector2.UnitX*6));
+            foreach (var wall in plan.partitions)
+                walls.Add(new Edge(new Vector2(wall.x,wall.z), Vector2.UnitX*(wall.width/2)));
             walls.Add(new Edge(new Vector2(15,-18.5f), Vector2.UnitX*.85f, Lock));
             walls.Add(new Edge(new Vector2(4.6f,0), Vector2.UnitY*.85f, Home));
             Box(walls,new Vector2(15,-19.55f),.62f);
@@ -56,7 +59,7 @@ namespace VirtualReflection
                 if (hit.Sensor < 0)
                 {
                     if (hit.Sensor == Lock && color == 1) Latched = true;
-                    if (hit.Sensor == Join) Output |= color;
+                    if (hit.Sensor == Join) Inputs |= color;
                     if (hit.Sensor == Home) Received |= color;
                     break;
                 }
@@ -69,24 +72,55 @@ namespace VirtualReflection
             Colors.Add(color);
         }
 
+        public bool Raised(int i)
+        {
+            switch (plan.mirrors[i].requires)
+            {
+                case "gate": return Latched;
+                case "cyan": return CyanEnabled;
+                default: return true;
+            }
+        }
+
+        public string Objective(Vector2 view)
+        {
+            if (Solved) return view.X < 18 && view.Y > -3 ? "Rejoins la porte ouverte." : "Suis le rayon blanc vers l’entrée.";
+            if (!Latched) return view.X < 12 ? "Retrouve le faisceau rouge." : "Éclaire le verrou rouge.";
+            bool On(string id) => Lit[Array.FindIndex(plan.mirrors, m => m.id == id)];
+            if (!On("bridge")) return "Grille ouverte. Vise le miroir sur rail.";
+            if (!On("corner")) return "Fais passer le rouge par la grille.";
+            if ((Inputs & 1) == 0) return "Amène le rouge au transformateur.";
+            if (!On("crane")) return view.Y > 9 ? "Guide le cyan sur la passerelle." : "Retrouve le faisceau cyan.";
+            if ((Inputs & 6) == 0) return "Amène le cyan au transformateur.";
+            return "Vérifie les miroirs éteints.";
+        }
+
         public void Refresh()
+        {
+            // Trace again when a permanent contact deploys new reflectors.
+            bool gate = Latched, cyan = CyanEnabled;
+            TraceCircuit();
+            if (gate != Latched || cyan != CyanEnabled) TraceCircuit();
+        }
+
+        private void TraceCircuit()
         {
             Array.Clear(Lit,0,Lit.Length);
             Paths.Clear();
             Colors.Clear();
-            Output = Received = 0;
+            Inputs = Received = 0;
             var edges = new List<Edge>(walls);
             for (int i = 0; i < Angles.Length; i++)
             {
+                if (!Raised(i)) continue;
                 double radians = Angles[i] * Math.PI / 180;
                 var axis = new Vector2((float)Math.Cos(radians), (float)Math.Sin(radians));
                 edges.Add(new Edge(Position(i),axis*1.05f,i));
             }
-            bool closed = !Latched;
-            if (closed) edges.Add(new Edge(new Vector2(24,-6),Vector2.UnitY*3));
+            if (!Latched) edges.Add(new Edge(new Vector2(24,-6),Vector2.UnitY*3));
             Trace(new Vector2(3,-12),Vector2.UnitX,1,edges);
-            if (closed && Latched) edges.RemoveAt(edges.Count-1);
-            if (Latched) Trace(new Vector2(21,5.6f),Vector2.UnitY,6,edges);
+            if (Inputs == 1) CyanEnabled = true;
+            if (CyanEnabled) Trace(new Vector2(21,5.6f),Vector2.UnitY,6,edges);
             if (Output != 0) Trace(new Vector2(32.2f,0),-Vector2.UnitX,Output,edges);
             Solved = Latched && Output == 7 && Received == 7 && Array.TrueForAll(Lit, on => on);
         }

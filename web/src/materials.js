@@ -179,6 +179,7 @@ export async function makeMaterials() {
     'Plastic black': shader(null, 0x11151e, 0.25),
     'Material.002': shader(10, 0xa9bbc0),
     Copper: shader(null, 0xb05534),
+    Recessed: shader(null, 0, 0, 0xa2d0d2),
     Glowing: shader(null, 0, 0, 0xb9ffff),
     Glass: new T.ShaderMaterial({
       vertexShader: vertex,

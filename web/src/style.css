@@ -680,21 +680,6 @@ body[data-mode='end'] header {
   margin: -8px -18px -8px -9px;
   pointer-events: none;
 }
-#sensors i.goal {
-  transform: none;
-  border-radius: 50%;
-  border: 2px solid var(--c);
-  width: 12px;
-  height: 12px;
-}
-#sensors i.goal.latch {
-  border-radius: 2px;
-  transform: rotate(45deg) scale(0.86);
-}
-#sensors i.goal.lit {
-  background: var(--c);
-  box-shadow: 0 0 10px var(--c);
-}
 .pad.linear {
   display: flex;
   align-self: end;
@@ -713,19 +698,6 @@ body[data-mode='end'] header {
   #nav button {
     font-size: 13px;
     padding: 0 10px;
-  }
-}
-/* The chambers have a taller status display. */
-body:has(#signal:not([hidden])) #hud:has(#panel:not([hidden])) #hint {
-  top: auto;
-  bottom: calc(var(--foot) + 128px);
-}
-@media (min-width: 660px) and (orientation: landscape) {
-  body:has(#signal:not([hidden])) #hud:has(#panel:not([hidden])) #hint {
-    bottom: var(--foot);
-    left: var(--edge);
-    transform: none;
-    max-width: min(400px, calc(100vw - 2 * var(--edge) - 350px));
   }
 }
 @media (max-width: 659px) and (orientation: landscape) {

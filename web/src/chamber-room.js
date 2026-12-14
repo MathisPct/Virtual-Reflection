@@ -1,18 +1,7 @@
 import { Matrix4 } from 'three'
 import { vec, up } from './space.js'
 import { beamHeight, levelFour } from './chambers.js'
-import {
-  pack,
-  pose,
-  box,
-  cylinder,
-  socket,
-  emitter,
-  panel,
-  track,
-  fusion,
-  shutter,
-} from './chamber-parts.js'
+import { pack, pose, box, socket, emitter, panel, track, fusion, shutter } from './chamber-parts.js'
 import { look, architecture, fittings, securityCamera } from './facility.js'
 
 export function buildLevelFour(models) {
@@ -30,10 +19,12 @@ export function buildLevelFour(models) {
     wall(x, z, dx, dz, bottom, top)
   }
   // The return duct is sealed until the home receiver opens its window.
-  for (const x of [21, 27]) {
-    wall(x, -3.1, 0, 1, -3.7, 4.2)
-    wall(x, -2.9, 0, -1, -3.7, 4.2)
+  for (const { x, z, width } of plan.partitions) {
+    const bottom = plan.tiles.find((t) => Math.abs(t.x - x) < 3 && t.z === z - 3).base
+    wall(x, z - 0.1, 0, 1, bottom, 4.2, width)
+    wall(x, z + 0.1, 0, -1, bottom, 4.2, width)
   }
+  pieces.push(box(vec(8, 2.1, 3), 0.18, 4.2, 0.6, 'Copper'))
   for (const s of [-1, 1]) {
     wall(18, s * 2.52, 1, 0, 0, 4.2, 1)
     wall(18, s * 2.52, -1, 0, 0, 4.2, 1)
@@ -41,7 +32,7 @@ export function buildLevelFour(models) {
     rib(15 + 2.68 * s, -3, -s, 0, 0, 4.2)
     rib(24, -6 + s * 2.6, 1, 0, 0, 4.2)
     rib(30.42, s * 2.58, -1, 0, 0, 8.4)
-    rib(36.5, 9 + s * 2, 0, s, 0, 4.2)
+    rib(36.5, 12 + s * 2.58, 0, s, 0, 8.4)
   }
   const window = vec(18, 2.1, 0)
   actors.push({
@@ -78,6 +69,7 @@ export function buildLevelFour(models) {
   lamp(vec(1.5, 3.35, 0.2), door, true)
   lamp(vec(15.8, 3, -16.5), beam(15, -18.5), true)
   lamp(vec(27, -0.82, -6), vec(24, 1, -6), true)
+  lamp(vec(15.8, 3.64, -6.8), beam(15, -6), true)
   lamp(vec(33, 6.1, -3.6), beam(33, 0), true)
   lamp(vec(39, 4.45, 7.5), beam(39, 6), true)
   for (const item of plan.items) {
@@ -125,18 +117,14 @@ export function buildLevelFour(models) {
       const parts = [
         fit('receptor', p.clone().addScaledVector(dir, 0.72), 1.44, 2.18, 2.18, -a),
         ['sphere', pose(p, vec(0.52, 0.52, 0.52)), 'EmissivePart'],
-        cylinder(p.clone().addScaledVector(up, 1.14), 0.32, 0.37, 'Copper'),
-        box(p.clone().addScaledVector(up, 1.23), 1.34, 0.1, 0.76, 'High_tech'),
-        box(p.clone().addScaledVector(up, 1.33), 1.22, 0.1, 0.63, 'RGB' + item.color),
       ]
       if (item.latch) {
-        // A lock ring and a glowing cable to the shutter it controls.
-        parts.push(cylinder(p.clone().addScaledVector(up, 1.62), 0.9, 0.3, 'Lamp0'))
+        // A floor cable leads to the shutter it controls.
         const gate = plan.items.find((i) => i.kind === 'shutter' && i.latch === item.latch)
         const target = at(gate.at[0], 0.03, gate.at[1])
         const start = at(x, 0.03, z)
-        const corner = at(start.x + 1.6, 0.03, target.z)
-        const elbow = at(start.x + 1.6, 0.03, start.z)
+        const corner = at(start.x + 2.24, 0.03, target.z)
+        const elbow = at(start.x + 2.24, 0.03, start.z)
         for (const [p0, p1] of [
           [start, elbow],
           [elbow, corner],
@@ -145,7 +133,7 @@ export function buildLevelFour(models) {
           const length = p0.distanceTo(p1)
           if (length < 0.1) continue
           const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z)
-          parts.push(box(p0.clone().lerp(p1, 0.5), 0.12, 0.03, length + 0.12, 'Lamp0', yaw))
+          parts.push(box(p0.clone().lerp(p1, 0.5), 0.068, 0.025, length + 0.068, 'Lamp0', yaw))
         }
       }
       actors.push({
@@ -157,7 +145,7 @@ export function buildLevelFour(models) {
         pieces: parts,
         ...own,
       })
-      lamp(at(x, 3.75, z).addScaledVector(dir, -2), p, true)
+      if (item.latch) lamp(at(x, 3.75, z).addScaledVector(dir, -2), p, true)
     }
   }
   for (const [i, { x, y, z, tx, ty, tz }] of plan.cameras.entries()) {

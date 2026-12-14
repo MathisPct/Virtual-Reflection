@@ -28,16 +28,16 @@ export function fittings(models) {
 export function securityCamera(fit, type, eye, target, ceiling) {
   const m = look(eye, target)
   m[7] -= 1.9
-  const arm = ceiling - eye.y - 0.55
-  const mount = eye.clone().addScaledVector(up, 0.55 + arm / 2)
+  const arm = ceiling - eye.y - 0.43
+  const mount = eye.clone().addScaledVector(up, 0.43 + arm / 2)
   return {
     type,
     matrix: m,
     center: eye,
     pieces: [
-      fit('security_cam', eye, 1.15, 1.36, 1.15, Math.atan2(eye.x - target.x, eye.z - target.z)),
+      fit('security_cam', eye, 0.9, 1.06, 0.9, Math.atan2(eye.x - target.x, eye.z - target.z)),
       cylinder(mount, 0.13, arm, 'High_tech'),
-      cylinder(eye.clone().addScaledVector(up, 0.51), 0.88, 0.065, 'Glowing'),
+      cylinder(eye.clone().addScaledVector(up, 0.4), 0.71, 0.05, 'Glowing'),
     ],
   }
 }
@@ -48,7 +48,7 @@ export function architecture(fit, pieces, lights) {
   function lamp(p, target, warm = false) {
     lights.push([
       look(p, target),
-      warm ? [1, 0.31, 0.06] : [0.618, 1, 0.977],
+      warm ? [1, 0.44, 0.12] : [0.74, 0.97, 1],
       warm ? 16 : 2.4,
       warm ? 9 : 4,
       0,
@@ -83,10 +83,9 @@ export function architecture(fit, pieces, lights) {
         fit('Floor_Corner', edge(i, bottom + 0.32, 0.37), 1.99, 0.74, 0.72, yaw, true),
         fit('Ceil_Corner', edge(i, top - 0.4, 0.44), 1.99, 0.91, 0.86, yaw, true),
       )
-      pieces.push(
-        box(edge(i, bottom + 0.21, 0.738), 1.81, 0.046, 0.039, 'Glowing', yaw),
-        box(edge(i, top - 0.31, 0.879), 1.85, 0.052, 0.044, 'Glowing', yaw),
-      )
+      // Break up the long light strips so they don't read as a second laser.
+      if (i === 0 && top > 0)
+        pieces.push(box(edge(i, top - 0.31, 0.879), 1.64, 0.052, 0.044, 'Recessed', yaw))
       lamp(edge(i, top - 0.78, 0.97), edge(i, top - 3.1, 2.1))
     }
   }
@@ -115,7 +114,6 @@ export function architecture(fit, pieces, lights) {
       const at = (u, h, v) => (axis === 1 ? vec(x + u, h, z + s * v) : vec(x + s * v, h, z + u))
       pieces.push(
         box(at(0, -0.24, 1.3), 6, 0.4, 0.18, 'High_tech', yaw),
-        box(at(0, -0.21, 1.405), 5.86, 0.047, 0.05, 'Glowing', yaw),
         box(at(0, 0.82, 1.32), 6, 0.075, 0.075, 'Copper', yaw),
       )
       for (const u of [-2.88, 0, 2.88])

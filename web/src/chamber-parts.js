@@ -47,12 +47,13 @@ export function socket(fit, p) {
 }
 
 export function emitter(item, p, color) {
+  const lens = item.requires ? 'EmissivePart' : 'RGB' + color
   const parts = [
     box(p, 1.25, 0.86, 0.86, 'High_tech'),
     box(at(p, -0.1, 0, 0), 0.5, 0.92, 0.92, 'Copper'),
-    box(at(p, 0.2, 0.47, 0), 0.7, 0.05, 0.6, 'RGB' + color),
+    box(at(p, 0.2, 0.47, 0), 0.7, 0.05, 0.6, lens),
     barrel(at(p, 0.78, 0, 0), 0.32, 0.36, 'Copper'),
-    barrel(at(p, 0.97, 0, 0), 0.22, 0.06, 'RGB' + color),
+    barrel(at(p, 0.97, 0, 0), 0.22, 0.06, lens),
     box(at(p, -0.25, -0.62, 0), 0.5, 0.42, 0.5, 'High_tech'),
   ]
   if (item.turn) parts.push(cylinder(at(p, 0, -0.9, 0), 1.5, 0.08, 'Glowing'))
@@ -86,14 +87,14 @@ export function panel(item, p, track) {
     )
   }
   parts.push(
-    cylinder(at(p, 0, 0.89, 0), 0.48, 0.085, 'High_tech'),
-    sphere(at(p, 0, 1, 0), 0.39, 'EmissivePart'),
+    cylinder(at(p, 0, 0.89, 0), 0.36, 0.085, 'High_tech'),
+    sphere(at(p, 0, 0.97, 0), 0.26, 'EmissivePart'),
   )
   parts.push(cylinder(at(p, 0, -1.06, 0), 0.32, 0.56, 'Copper'))
   const base = track
     ? fixed([
         cylinder(at(p, 0, -1.37, 0), 1.85, 0.22, 'High_tech'),
-        cylinder(at(p, 0, -1.22, 0), 1.69, 0.06, 'Glowing'),
+        cylinder(at(p, 0, -1.22, 0), 1.69, 0.06, 'Copper'),
         cylinder(at(p, 0, -1.18, 0), 1.61, 0.06, 'High_tech'),
       ])
     : []
@@ -117,14 +118,14 @@ export function track(p, axis, offsets) {
   const parts = []
   for (const s of [-1, 1]) {
     const edge = middle.clone().addScaledVector(cross, 0.65 * s)
-    parts.push(
-      box(edge, 0.19, 0.2, length, 'Copper', yaw),
-      box(at(edge, 0, 0.115, 0), 0.052, 0.035, length, 'Glowing', yaw),
-    )
+    parts.push(box(edge, 0.19, 0.2, length, 'Copper', yaw))
   }
   for (const offset of offsets) {
     const mark = p.clone().addScaledVector(axis, offset)
-    parts.push(box(mark, 1.88, 0.16, 0.3, 'High_tech', yaw + Math.PI / 2))
+    parts.push(
+      box(mark, 1.88, 0.16, 0.3, 'High_tech', yaw),
+      box(at(mark, 0, 0.09, 0), 0.44, 0.03, 0.11, 'Recessed', yaw),
+    )
   }
   return parts
 }
@@ -151,32 +152,16 @@ export function fusion(item, p) {
     barrel(p.clone().addScaledVector(d, 0.72), 0.36, 0.28, 'Copper', yaw),
     barrel(p.clone().addScaledVector(d, 0.87), 0.24, 0.04, 'EmissivePart', yaw),
   )
-  // Two lamps above the cube show how many beams enter it.
+  // A separate red and cyan contact sits on the side of each input.
   for (const i of [0, 1])
     parts.push(
       box(
-        at(p, 0, 0.74, 0).addScaledVector(side, (i - 0.5) * 0.42),
-        0.28,
-        0.12,
-        0.28,
+        at(p, 0, 0.68, 0).addScaledVector(side, (0.5 - i) * 1.13),
+        0.78,
+        0.1,
+        0.13,
         'Lamp' + i,
         yaw,
-      ),
-    )
-  // An arrow on the floor points towards the output.
-  const floor = p.clone().setY(p.y - 1.78)
-  for (const s of [-1, 1])
-    parts.push(
-      box(
-        floor
-          .clone()
-          .addScaledVector(d, 1.25)
-          .addScaledVector(side, s * 0.18),
-        0.55,
-        0.03,
-        0.08,
-        'Glowing',
-        yaw + (s * Math.PI) / 4,
       ),
     )
   return actor('fusion', p, parts)

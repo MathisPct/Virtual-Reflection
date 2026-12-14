@@ -18,8 +18,19 @@ public static class ComplexCheck
         if (puzzle.Solved || puzzle.Latched) throw new Exception("Closed gate");
         puzzle.Angles[0] = -45;
         puzzle.Refresh();
-        if (!puzzle.Latched || puzzle.Solved) throw new Exception("Lock");
+        if (!puzzle.Latched || !puzzle.Raised(1) || puzzle.CyanEnabled || puzzle.Paths.Count != 1)
+            throw new Exception("Lock");
         puzzle.Angles[0] = 45;
+        puzzle.Angles[3] = plan.mirrors[3].angle;
+        puzzle.Refresh();
+        if (!puzzle.CyanEnabled || puzzle.Inputs != 1 || puzzle.Output != 0 || puzzle.Paths.Count != 2)
+            throw new Exception("Red input");
+        puzzle.Angles[3] = 45;
+        puzzle.Angles[2] = plan.mirrors[2].angle;
+        puzzle.Refresh();
+        if (!puzzle.CyanEnabled || puzzle.Inputs != 6 || puzzle.Output != 0 || puzzle.Paths.Count != 2)
+            throw new Exception("Cyan input");
+        puzzle.Angles[2] = 45;
         puzzle.Refresh();
         if (!puzzle.Solved || puzzle.Paths.Count != 3 || puzzle.Output != 7) throw new Exception("White return");
         for (int i = 0; i < final.Length; i++)

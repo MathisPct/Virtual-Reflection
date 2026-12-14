@@ -30,7 +30,7 @@ Le contenu de `web/dist/` se déploie sur un serveur HTTP statique, à la racine
 
 ## Jouer
 
-Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une salle. Le point d’interrogation en haut à droite ouvre les commandes du jeu. Guider le faisceau jusqu’au récepteur en activant simultanément les miroirs reliés à la porte. Les losanges représentent les miroirs obligatoires et le cercle représente le récepteur. Une fois les témoins allumés, utiliser **Sortir** ou sélectionner la porte ouverte.
+Choisir **Jouer** pour commencer ou **Niveaux** pour accéder directement à une salle. Le point d’interrogation en haut à droite ouvre les commandes du jeu. Guider le faisceau jusqu’au récepteur en activant simultanément les miroirs reliés à la porte. Dans les trois premières salles, les losanges représentent les miroirs obligatoires et le cercle représente le récepteur. Une fois les témoins allumés, utiliser **Sortir** ou sélectionner la porte ouverte.
 
 | Action | Clavier et souris | Tactile |
 | --- | --- | --- |
@@ -50,12 +50,14 @@ La pause permet de reprendre, de revenir à la caméra précédente ou au dépar
 
 [Ouvrir la salle 4](https://mathispct.github.io/Virtual-Reflection/?niveau=4) ou sortir de la salle 3. Dès l’entrée, on aperçoit une porte fermée et un récepteur éteint. Repère les caméras suspendues pour remonter jusqu’à la source. Les six miroirs pivotent et deux d’entre eux coulissent sur un rail. Chaque pression sur une flèche déplace le miroir d’un cran.
 
-Le losange rouge représente le verrou, les six autres les miroirs et le cercle blanc le récepteur de l’entrée. **Pause → Recommencer** rétablit les angles de départ et referme la grille. Les anciens liens comportant une graine ouvrent ce même niveau.
+Un seul objectif s’affiche sous le numéro de salle. Les repères apparaissent au survol des objets ou quand on les sélectionne au clavier. Sur écran tactile, touche directement le miroir ou la caméra. **Pause → Recommencer** remet les miroirs en place, referme la grille et éteint la source cyan. Les anciens liens comportant une graine ouvrent ce même niveau.
 
 <details>
 <summary>Comprendre le trajet de la lumière</summary>
 
-Le verrou garde en mémoire le passage du rouge. Quand son câble s’allume, le premier miroir peut servir à nouveau. Guide le rouge et le cyan vers le transformateur. Une caméra en hauteur permet de voir les deux entrées et la sortie. Le blanc revient vers le récepteur de départ et ouvre un raccourci par le conduit central.
+Le verrou rouge ouvre la grille et fait monter le miroir sur rail. Il reste actif quand on redirige le premier faisceau vers la passerelle.
+
+Dès que le rouge atteint le transformateur, la source cyan s’allume et ses trois miroirs se déploient. Une caméra en hauteur permet de voir les deux voyants du transformateur. Quand les deux couleurs arrivent ensemble, un rayon blanc repart vers le récepteur de l’entrée. La cloison se lève et révèle un raccourci par le conduit central.
 
 </details>
 

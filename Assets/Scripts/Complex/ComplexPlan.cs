@@ -11,19 +11,26 @@ namespace VirtualReflection
         public const int Cell = 6;
         public const float BeamHeight = 1.8f;
         public string[] map;
+        public Partition[] partitions;
         public Eye[] cameras;
         public Panel[] mirrors;
 
         [Serializable]
+        public sealed class Partition
+        {
+            public float x, z, width;
+        }
+
+        [Serializable]
         public sealed class Eye
         {
-            public float x, y, z, tx, ty, tz;
+            public float x, y, z, tx, ty, tz, portraitTx;
         }
 
         [Serializable]
         public sealed class Panel
         {
-            public string id;
+            public string id, requires;
             public float x, z, angle;
             public int rail, stop;
             public Vector2 Axis => rail == 1 ? Vector2.UnitX : rail == 2 ? Vector2.UnitY : Vector2.Zero;

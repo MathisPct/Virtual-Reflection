@@ -6,7 +6,7 @@ import { screen } from './post.js'
 import { loadMenu, makeMenu } from './menu.js'
 import { makeEnding } from './ending.js'
 import { buildLevelFour } from './chamber-room.js'
-import { hues, spectrum } from './chambers.js'
+import { hues } from './chambers.js'
 import { Sound } from './audio.js'
 
 const $ = (id) => document.getElementById(id)
@@ -156,8 +156,8 @@ function help() {
     (touch
       ? ''
       : '<p><b>Clavier</b> — ZQSD / WASD ou flèches pour déplacer, A / Q et E ou glisser avec le clic droit pour tourner. Maj ralentit. Échap ou L ouvre la pause.</p>') +
-    '<p><b>Salle 4</b> — Le verrou rouge mémorise le premier passage du laser. Suis son câble pour trouver la grille. Les flèches déplacent les miroirs sur rail, un cran à la fois.</p>' +
-    '<p>La lumière rouge et la lumière cyan donnent du blanc. Les deux voyants du transformateur indiquent combien de rayons lui parviennent. Ramène la lumière blanche au récepteur de l’entrée.</p>' +
+    '<p><b>Salle 4</b> — Le verrou rouge mémorise le passage du laser. Son câble relie le miroir sur rail à la grille. Les flèches déplacent les miroirs sur rail, un cran à la fois.</p>' +
+    '<p>Le premier rayon rouge qui atteint le transformateur active la source cyan. Chacun des deux voyants indique quelle couleur arrive. Ensemble, elles donnent du blanc. Ramène la lumière blanche au récepteur de l’entrée.</p>' +
     '<p>Quand tous les témoins brillent, rejoins la <b>sortie</b>.</p>'
   previousMenu = back
   action('Retour', back)
@@ -205,34 +205,13 @@ function update(result, previous) {
   )
   lights.forEach((el, i) => el.classList.toggle('lit', result.lit.has(room.physics.required[i])))
   $('leave').hidden = !result.unlocked || !!room.level.plan
-  if (room.level.plan) {
-    const locked = !result.latched.has('gate')
-    const join = room.level.plan.items.find((i) => i.kind === 'fusion')
-    const channel = result.sim.outputs.get(join)
-    $('signal').textContent = result.unlocked
-      ? 'Suis le rayon blanc vers l’entrée.'
-      : locked
-        ? 'Éclaire le verrou rouge.'
-        : !channel
-          ? 'Réunis les deux rayons dans le transformateur.'
-          : channel === 1
-            ? 'Amène le rayon cyan au transformateur.'
-            : channel === 6
-              ? 'Amène le rayon rouge au transformateur.'
-              : 'Vérifie les miroirs restés éteints.'
-    if (previous && !locked && !previous.latched.has('gate'))
-      hint('Grille ouverte · Le verrou garde la lumière en mémoire.', 5)
-  }
+  if (room.level.plan) $('signal').textContent = room.physics.objective(result, room.active)
   if (result.unlocked && !previous?.unlocked) {
     solved |= 1 << (level - 1)
     save('solved', solved)
-    hint(
-      room.level.plan
-        ? 'Conduit ouvert · Cherche la caméra de l’entrée.'
-        : 'Porte ouverte · Rejoins la sortie',
-    )
+    if (!room.level.plan) hint('Porte ouverte · Rejoins la sortie')
   }
-  if (previous?.unlocked && !result.unlocked) hint('Porte verrouillée', 1.8)
+  if (!room.level.plan && previous?.unlocked && !result.unlocked) hint('Porte verrouillée', 1.8)
   angleLabel()
   dirty = true
 }
@@ -256,8 +235,6 @@ function selection(a, previous) {
     $('move').hidden = !a.movable
     $('move').classList.toggle('linear', !!a.slide)
     if (a.type === 'rack') hint('Les flèches font glisser le chariot d’un filtre à l’autre.', 3)
-    else if (a.slide)
-      hint('Les flèches déplacent la pièce sur son rail. A/Q et E la font pivoter.', 3)
     else if (a.type === 'emitter') hint('Oriente l’émetteur avec A/Q et E.', 3)
     $('rotate').hidden = !a.rotatable
     $('angle').hidden = false
@@ -291,7 +268,8 @@ const callbacks = {
   update,
   next,
   calm: () => calm,
-  transit: () => {
+  transit: (view) => {
+    if (room.level.plan) $('signal').textContent = room.physics.objective(room.result, view)
     sound.jump()
     hover = null
     dirty = true
@@ -311,21 +289,20 @@ function play(number) {
   $('signal').hidden = !data.plan
   $('panel').hidden = true
   $('sensors').replaceChildren()
-  lights = room.physics.required.map((a) => {
-    const i = document.createElement('i')
-    i.title = a.item?.latch ? 'Verrou rouge' : label(a)
-    if (a.type === 'receiver') i.className = 'receiver'
-    if (data.plan && a.type === 'receiver') {
-      i.className = 'goal' + (a.item.latch ? ' latch' : '')
-      i.style.setProperty('--c', '#' + spectrum[a.item.color].toString(16).padStart(6, '0'))
-    }
-    $('sensors').append(i)
-    return i
-  })
+  $('sensors').hidden = !!data.plan
+  lights = data.plan
+    ? []
+    : room.physics.required.map((a) => {
+        const i = document.createElement('i')
+        i.title = label(a)
+        if (a.type === 'receiver') i.className = 'receiver'
+        $('sensors').append(i)
+        return i
+      })
   markers = room.targets.map((a) => {
     const b = document.createElement('button')
     b.className = 'marker'
-    if (data.plan && room.anchors.includes(a)) b.classList.add('device')
+    if (data.plan && a !== room.exit) b.classList.add('device')
     b.setAttribute('aria-label', label(a))
     b.innerHTML =
       icon(
@@ -348,25 +325,20 @@ function play(number) {
   })
   update(room.result)
   resize()
-  hint(
-    data.plan
-      ? 'Repère les caméras pour remonter jusqu’à la source.'
-      : [
-          'Sélectionne une caméra pour te téléporter',
-          'Change de caméra pour rejoindre les miroirs',
-          'Les miroirs de cette salle pivotent sur place',
-        ][level - 1],
-    data.plan ? 7 : 5,
-  )
+  if (!data.plan)
+    hint(
+      [
+        'Sélectionne une caméra pour te téléporter',
+        'Change de caméra pour rejoindre les miroirs',
+        'Les miroirs de cette salle pivotent sur place',
+      ][level - 1],
+      5,
+    )
 }
 function updateMarkers() {
-  if (room.level.plan)
-    $('leave').hidden = !room.result.unlocked || room.travelling || room.camera.position.x >= 18
+  if (room.level.plan) $('leave').hidden = room.travelling || !room.exitReady()
   for (const { a, b } of markers) {
-    const p =
-      a === room.selected || (room.level.plan && a === room.exit && !room.result.unlocked)
-        ? null
-        : room.project(a)
+    const p = a === room.selected ? null : room.project(a)
     b.hidden = !p
     if (!p) continue
     b.disabled = a === room.exit && !room.result.unlocked

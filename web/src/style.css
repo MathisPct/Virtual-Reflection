@@ -652,35 +652,6 @@ body[data-mode='end'] header {
   }
 }
 
-#circuit {
-  font-size: 13px;
-  color: #ffd3aa;
-  text-shadow: 0 1px 3px black;
-}
-#seedForm {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: 12px auto 0;
-  font-size: 13px;
-}
-#seedForm input {
-  font:
-    16px Chakra,
-    sans-serif;
-  letter-spacing: 0.1em;
-  color: white;
-  padding: 8px;
-  border: 1px solid #ffc07c;
-  background: #210f0c;
-  width: 10ch;
-  user-select: text;
-}
-#menu #seedForm button {
-  font-size: 13px;
-  width: 100px;
-}
 @media (max-width: 395px) {
   #status {
     gap: 3px;
@@ -703,11 +674,7 @@ body[data-mode='end'] header {
   text-shadow: 0 1px 5px #000;
   color: #dbffff;
 }
-#circuit {
-  border-left: 3px solid;
-  padding-left: 6px;
-}
-#status:has(#circuit:not([hidden])) {
+#status:has(#signal:not([hidden])) {
   background: linear-gradient(90deg, #04101ae6 60%, transparent);
   padding: 8px 18px 8px 9px;
   margin: -8px -18px -8px -9px;
@@ -728,16 +695,6 @@ body[data-mode='end'] header {
   background: var(--c);
   box-shadow: 0 0 10px var(--c);
 }
-.chambers {
-  margin: 14px auto 4px;
-}
-.chambers button:disabled {
-  opacity: 0.35;
-}
-.chambers button.current {
-  outline: 2px solid #ffc07c;
-  outline-offset: 2px;
-}
 .pad.linear {
   display: flex;
   align-self: end;
@@ -746,12 +703,11 @@ body[data-mode='end'] header {
   display: none;
 }
 @media (max-width: 560px) {
-  #status:has(#circuit:not([hidden])) {
+  #status:has(#signal:not([hidden])) {
     width: calc(100vw - 165px);
     box-sizing: content-box;
   }
-  #signal,
-  #circuit {
+  #signal {
     font-size: 12px;
   }
   #nav button {

@@ -1,6 +1,6 @@
-import { Matrix4, Box3 } from 'three'
+import { Matrix4 } from 'three'
 import { vec, up } from './space.js'
-import { cell, beamHeight, chamberPlan } from './chambers.js'
+import { beamHeight, levelFour } from './chambers.js'
 import {
   pack,
   pose,
@@ -11,151 +11,75 @@ import {
   panel,
   track,
   fusion,
-  prism,
-  rack,
   shutter,
 } from './chamber-parts.js'
+import { look, architecture, fittings, securityCamera } from './facility.js'
 
-const look = (p, target) => pack(new Matrix4().lookAt(p, target, up).setPosition(p))
-
-// One test chamber: a rectangular hall with a vestibule behind each door.
-export function generateChamber(seed, index, models) {
-  const plan = chamberPlan(seed, index)
+export function buildLevelFour(models) {
+  const plan = levelFour()
   const pieces = [],
     actors = [],
     lights = []
-  const bounds = new Map()
-  const at = (x, h, z) => vec(x, h, z)
-  const beam = (x, z) => at(x, beamHeight, z)
-  // Fit the Unity meshes to the modular sockets, including FBX offsets.
-  function fit(name, p, w, h, d, yaw = 0, flat = false) {
-    if (!bounds.has(name)) {
-      const b = new Box3()
-      for (const { geo } of models[name]) {
-        if (!geo.boundingBox) geo.computeBoundingBox()
-        b.union(geo.boundingBox)
-      }
-      bounds.set(name, b)
-    }
-    const b = bounds.get(name)
-    const m = new Matrix4().makeRotationY(yaw)
-    if (flat) m.multiply(new Matrix4().makeRotationX(-Math.PI / 2))
-    m.scale((flat ? vec(w, d, h) : vec(w, h, d)).divide(b.getSize(vec())))
-    const center = b.getCenter(vec()).applyMatrix4(m)
-    return [name, pack(m.setPosition(p.clone().sub(center)))]
+  const fit = fittings(models)
+  const { wall, rib, tile, lamp } = architecture(fit, pieces, lights)
+  const at = vec
+  const beam = (x, z) => vec(x, beamHeight, z)
+  for (const { x, z, base, top } of plan.tiles) tile(x, z, base, top, base < 0 ? 1 : 0)
+  for (const { x, z, dx, dz, bottom, top } of plan.walls) {
+    if (x === 0 && z === 0) continue
+    wall(x, z, dx, dz, bottom, top)
   }
-  function view(type, eye, target) {
-    const m = look(eye, target)
-    m[7] -= 1.9
-    const arm = 6 - eye.y - 0.55
-    const mount = eye.clone().addScaledVector(up, 0.55 + arm / 2)
-    actors.push({
-      type,
-      matrix: m,
-      center: eye,
-      pieces: [
-        fit('security_cam', eye, 1.04, 1.22, 1.04, Math.atan2(eye.x - target.x, eye.z - target.z)),
-        cylinder(mount, 0.13, arm, 'High_tech'),
-        cylinder(eye.clone().addScaledVector(up, 0.51), 0.88, 0.065, 'Glowing'),
-      ],
-    })
+  // The return duct is sealed until the home receiver opens its window.
+  for (const x of [21, 27]) {
+    wall(x, -3.1, 0, 1, -3.7, 4.2)
+    wall(x, -2.9, 0, -1, -3.7, 4.2)
   }
-  function lamp(p, target, big = false) {
-    lights.push([
-      look(p, target),
-      big ? [1, 0.41, 0.13] : [0.83, 0.98, 1],
-      big ? 15 : 6,
-      big ? 9 : 4,
-      0,
-      152,
-      48,
-    ])
+  for (const s of [-1, 1]) {
+    wall(18, s * 2.52, 1, 0, 0, 4.2, 1)
+    wall(18, s * 2.52, -1, 0, 0, 4.2, 1)
+    pieces.push(box(vec(18, 2.1, s * 2.04), 0.56, 4.2, 0.26, 'Copper'))
+    rib(15 + 2.68 * s, -3, -s, 0, 0, 4.2)
+    rib(24, -6 + s * 2.6, 1, 0, 0, 4.2)
+    rib(30.42, s * 2.58, -1, 0, 0, 8.4)
+    rib(36.5, 9 + s * 2, 0, s, 0, 4.2)
   }
-
-  const L = plan.length,
-    H = plan.half
-  const tiles = new Map()
-  for (let i = 0; i < plan.cols; i++)
-    for (let j = 0; j < plan.rows; j++) {
-      const x = 3 + cell * i,
-        z = -H + 3 + cell * j
-      tiles.set(x + ',' + z, { x, z })
-    }
-  const vestibules = [
-    { x: -3, z: plan.entry },
-    { x: L + 3, z: plan.exit },
-  ]
-  for (const t of vestibules) tiles.set(t.x + ',' + t.z, { ...t, dim: true })
-
-  for (const t of tiles.values()) {
-    const { x, z } = t
-    pieces.push(
-      fit('Floor_Tile', at(x, -0.12, z), 6, 0.24, 6, 0, true),
-      fit('Ceil_tech', at(x, 6.12, z), 6, 0.24, 6, 0, true),
-    )
-    for (const s of [-1, 1]) {
-      pieces.push(
-        box(at(x + s * 1.9, 5.77, z), 0.36, 0.4, 5.95, 'High_tech'),
-        box(at(x + s * 1.9, 5.55, z), 0.085, 0.06, 3.8, 'Glowing'),
-      )
-      if (!t.dim) lamp(at(x + s * 1.9, 4.35, z), at(x, 1, z))
-    }
-    lamp(at(x, 3.15, z), at(x, 0, z))
+  const window = vec(18, 2.1, 0)
+  actors.push({
+    type: 'window',
+    center: window,
+    matrix: pose(window),
+    pieces: [
+      box(vec(18, 0.63, 0), 0.55, 1.26, 4, 'High_tech'),
+      box(vec(18, 3.28, 0), 0.55, 1.84, 4, 'High_tech'),
+      box(vec(18, 1.8, 0), 0.2, 1.1, 4, 'Glass'),
+      box(vec(18, 1.26, 0), 0.6, 0.09, 4, 'Copper'),
+      box(vec(18, 2.36, 0), 0.6, 0.09, 4, 'Copper'),
+    ],
+  })
+  pieces.push(box(vec(24, 3.55, -6), 0.5, 1.3, 6, 'High_tech'))
+  // The door is visible from the vestibule. Its receiver faces back into
+  // the building so its purpose becomes clear from the first camera.
+  for (const s of [-1, 1]) {
+    pieces.push(box(vec(0, 2.1, s * 2.42), 0.72, 4.2, 1.18, 'High_tech'))
+    rib(0.47, s * 1.89, -1, 0, 0, 4.2)
   }
-  // Walls on every open edge. The doors fill the edges to the vestibules.
-  for (const { x, z } of tiles.values()) {
-    for (const [dx, dz] of [
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-      [0, -1],
-    ]) {
-      if (tiles.has(x + dx * cell + ',' + (z + dz * cell))) continue
-      const ex = x + (dx * cell) / 2,
-        ez = z + (dz * cell) / 2
-      const yaw = Math.atan2(dx, dz)
-      const edge = (i, h, inset) => at(ex + i * dz - dx * inset, h, ez - i * dx - dz * inset)
-      for (const s of [-1, 1]) {
-        pieces.push(
-          fit('Wall_Tech', edge(1.5 * s, 2, -0.12), 3, 8.05, 0.24, yaw, true),
-          fit('Pilier_Corner', edge(2.78 * s, 2, 0.19), 0.38, 7.88, 0.45, yaw, true),
-        )
-      }
-      pieces.push(
-        box(edge(0, 4.9, 0.12), 5.6, 0.18, 0.18, 'Copper', yaw),
-        box(edge(0, 0.32, 0.11), 5.6, 0.35, 0.2, 'High_tech', yaw),
-      )
-    }
-  }
-  function frame(x, z) {
-    for (const s of [-1, 1]) {
-      pieces.push(
-        box(at(x, 2.1, z + s * 2.45), 0.65, 4.2, 1.1, 'High_tech'),
-        box(at(x + 0.35, 2.08, z + s * 1.98), 0.05, 3.95, 0.09, 'Glowing'),
-        box(at(x - 0.35, 2.08, z + s * 1.98), 0.05, 3.95, 0.09, 'Glowing'),
-      )
-    }
-    pieces.push(box(at(x, 5, z), 0.78, 2, 6, 'High_tech'))
-  }
-  frame(0, plan.entry)
-  pieces.push(fit('Door', at(0, 2, plan.entry), 3.85, 4, 0.2, Math.PI / 2))
-  frame(L, plan.exit)
-  const door = at(L, 2, plan.exit)
+  pieces.push(box(vec(0, 3.93, 0), 0.78, 0.54, 4, 'High_tech'))
+  const door = vec(0, 1.86, 0)
   actors.push({
     type: 'exit',
     matrix: pose(door),
-    center: at(L, 3.15, plan.exit),
-    dest: look(at(L + 1.4, 0, plan.exit), at(L + 4, 0, plan.exit)),
-    pieces: [fit('Door', door, 3.85, 4, 0.2, Math.PI / 2)],
+    center: vec(0, 2.6, 0),
+    dest: look(vec(-1.4, 0, 0), vec(-5, 0, 0)),
+    pieces: [fit('Door', door, 3.78, 3.72, 0.24, -Math.PI / 2)],
   })
-  // One lamp per lit receiver light above the exit.
-  const goals = plan.items.filter((i) => i.kind === 'receiver')
-  goals.forEach((g, k) => {
-    const p = at(L - 0.42, 4.55, plan.exit + (k - (goals.length - 1) / 2) * 0.62)
-    pieces.push(box(p, 0.05, 0.36, 0.36, 'RGB' + g.color))
-  })
-  lamp(at(L - 1.5, 4.8, plan.exit), at(L, 2, plan.exit), true)
-
+  tile(-3, 0, 0, 4.2)
+  wall(-6, 0, -1, 0, 0, 4.2)
+  for (const s of [-1, 1]) wall(-3, 3 * s, 0, s, 0, 4.2)
+  lamp(vec(1.5, 3.35, 0.2), door, true)
+  lamp(vec(15.8, 3, -16.5), beam(15, -18.5), true)
+  lamp(vec(27, -0.82, -6), vec(24, 1, -6), true)
+  lamp(vec(33, 6.1, -3.6), beam(33, 0), true)
+  lamp(vec(39, 4.45, 7.5), beam(39, 6), true)
   for (const item of plan.items) {
     const [x, z] = item.at
     const p = beam(x, z)
@@ -172,15 +96,7 @@ export function generateChamber(seed, index, models) {
         actors.push({ ...panel(item, p, false), ...own })
       }
     } else if (item.kind === 'fusion') actors.push({ ...fusion(item, p), ...own })
-    else if (item.kind === 'prism') actors.push({ ...prism(item, p), ...own })
-    else if (item.kind === 'rack') {
-      const axis = vec(item.axis[0], 0, item.axis[1])
-      const mid = (item.panes.length - 1) / 2
-      const offsets = item.panes.map((_, k) => (mid - k) * 2.4)
-      pieces.push(...track(at(x, 0.12, z), axis, offsets))
-      const start = p.clone().addScaledVector(axis, offsets[item.stop])
-      actors.push({ ...rack(item, start, axis), ...own, axis })
-    } else if (item.kind === 'shutter') {
+    else if (item.kind === 'shutter') {
       const from = at(item.from[0], 0, item.from[1]),
         to = at(item.to[0], 0, item.to[1])
       actors.push({ ...shutter(from, to), ...own })
@@ -209,7 +125,9 @@ export function generateChamber(seed, index, models) {
       const parts = [
         fit('receptor', p.clone().addScaledVector(dir, 0.72), 1.44, 2.18, 2.18, -a),
         ['sphere', pose(p, vec(0.52, 0.52, 0.52)), 'EmissivePart'],
-        box(p.clone().addScaledVector(up, 1.33), 1.54, 0.18, 1.54, 'RGB' + item.color),
+        cylinder(p.clone().addScaledVector(up, 1.14), 0.32, 0.37, 'Copper'),
+        box(p.clone().addScaledVector(up, 1.23), 1.34, 0.1, 0.76, 'High_tech'),
+        box(p.clone().addScaledVector(up, 1.33), 1.22, 0.1, 0.63, 'RGB' + item.color),
       ]
       if (item.latch) {
         // A lock ring and a glowing cable to the shutter it controls.
@@ -217,9 +135,11 @@ export function generateChamber(seed, index, models) {
         const gate = plan.items.find((i) => i.kind === 'shutter' && i.latch === item.latch)
         const target = at(gate.at[0], 0.03, gate.at[1])
         const start = at(x, 0.03, z)
-        const corner = at(start.x, 0.03, target.z)
+        const corner = at(start.x + 1.6, 0.03, target.z)
+        const elbow = at(start.x + 1.6, 0.03, start.z)
         for (const [p0, p1] of [
-          [start, corner],
+          [start, elbow],
+          [elbow, corner],
           [corner, target],
         ]) {
           const length = p0.distanceTo(p1)
@@ -237,12 +157,13 @@ export function generateChamber(seed, index, models) {
         pieces: parts,
         ...own,
       })
-      lamp(at(x, 4.4, z).addScaledVector(dir, -2), p, true)
+      lamp(at(x, 3.75, z).addScaledVector(dir, -2), p, true)
     }
   }
-  plan.cameras.forEach(([x, y, z, tx, ty, tz], i) =>
-    view(i ? 'camera' : 'spawn', at(x, y, z), at(tx, ty, tz)),
-  )
+  for (const [i, { x, y, z, tx, ty, tz }] of plan.cameras.entries()) {
+    const ceiling = plan.tiles.find((t) => Math.abs(t.x - x) <= 3 && Math.abs(t.z - z) <= 3).top
+    actors.push(securityCamera(fit, i ? 'camera' : 'spawn', vec(x, y, z), vec(tx, ty, tz), ceiling))
+  }
   return {
     plan,
     actors,

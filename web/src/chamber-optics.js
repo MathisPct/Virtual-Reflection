@@ -13,8 +13,9 @@ export function chamberOptics(plan, actors) {
   const of = (kind) => parts.filter((p) => p.item.kind === kind).map((p) => p.actor)
   const mirrors = [...of('mirror'), ...of('splitter')]
   const receivers = of('receiver')
-  const shutters = of('shutter')
-  const required = receivers
+  const window = actors.find((a) => a.type === 'window')
+  const shutters = [...of('shutter'), window]
+  const required = [receivers[0], ...mirrors, receivers[1]]
   const stops = new Map()
   for (const { item, actor } of parts) {
     if (item.rail || item.kind === 'rack') {
@@ -73,6 +74,7 @@ export function chamberOptics(plan, actors) {
   function update() {
     const sim = simulate(plan, state(), latched)
     latched = sim.latched
+    window.open = sim.solved
     const paths = sim.paths.map((p) => p.points.map(([x, z]) => vec(x, beamHeight, z)))
     const actorOf = (item) => parts.find((p) => p.item === item)?.actor
     const lit = new Set()
@@ -87,7 +89,7 @@ export function chamberOptics(plan, actors) {
       points: paths.flat(),
       lit,
       satisfied,
-      progress: satisfied.size,
+      progress: required.filter((a) => lit.has(a)).length,
       latched: new Set(latched),
       sim,
       unlocked: sim.solved,
@@ -105,7 +107,7 @@ export function chamberOptics(plan, actors) {
       if (item.kind === 'receiver') {
         if (result.satisfied.has(actor)) emission(actor, cyan)
         else if (hit?.color) emission(actor, spectrum[hit.color], 0.9)
-        else emission(actor, alarm, 0.7)
+        else emission(actor, item.latch ? alarm : idle, 0.7)
         const lamp = actor.lamps?.[0]
         if (lamp)
           lamp.uniforms.emission.value
@@ -134,18 +136,24 @@ export function chamberOptics(plan, actors) {
   }
 
   // Shutters sink into the floor after their latch.
-  for (const a of shutters) a.opening = 0
+  for (const a of shutters) {
+    a.opening = 0
+    a.open = false
+  }
   function animate(dt) {
     for (const a of shutters) {
-      const target = latched.has(a.item.latch) ? 1 : 0
+      if (a !== window) a.open = latched.has(a.item.latch)
+      const target = a.open ? 1 : 0
       a.opening = MathUtils.clamp(a.opening + (target ? dt : -dt) * 0.8, 0, 1)
-      a.root.position.y = a.center.y - 2.95 * MathUtils.smoothstep(a.opening, 0, 1)
+      a.root.position.y =
+        a.center.y + (a === window ? 4.3 : -2.95) * MathUtils.smoothstep(a.opening, 0, 1)
     }
   }
-  const moving = () => shutters.some((a) => a.opening !== (latched.has(a.item.latch) ? 1 : 0))
+  const moving = () => shutters.some((a) => a.opening !== (a.open ? 1 : 0))
 
   return {
     plan,
+    shutters,
     mirrors,
     receivers,
     receiver: receivers.at(-1),

@@ -4,19 +4,8 @@ import { readFileSync } from 'node:fs'
 import { MeshBasicMaterial, Vector3, Vector4, Color, Texture, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { forward, modelLibrary, vec } from '../src/space.js'
-import { generateChamber } from '../src/chamber-room.js'
-import {
-  chamberPlan,
-  designs,
-  simulate,
-  solve,
-  bounce,
-  permute,
-  R,
-  G,
-  B,
-  W,
-} from '../src/chambers.js'
+import { buildLevelFour } from '../src/chamber-room.js'
+import { levelFour, simulate, bounce, R, G, B, W } from '../src/chambers.js'
 import { fixtureGrid } from '../src/lighting.js'
 import { makeMaterials } from '../src/materials.js'
 import { makeMenu } from '../src/menu.js'
@@ -473,7 +462,6 @@ test('Light adds in transformers, saturates above two beams and filters subtract
     [W, R | G, R],
   )
   assert.ok(!simulate(filtered, { k: { stop: 1 } }).solved)
-  assert.equal(permute(R | G, [B, R, G]), B | R)
 })
 
 test('Prisms split by face, splitters share a beam and latches open shutters', () => {
@@ -510,168 +498,121 @@ test('Prisms split by face, splitters share a beam and latches open shutters', (
   assert.ok(!simulate(memory, { m: { angle: 0 } }).solved)
 })
 
-test('Chamber seeds reproduce colours, mirroring and starting angles', () => {
-  for (const seed of [0, -1, 1000000, '42x', 2.5]) assert.throws(() => chamberPlan(seed, 0))
-  assert.throws(() => chamberPlan(1, designs.length))
-  assert.equal(designs.length, 7)
-  assert.deepEqual(chamberPlan(4321, 3), chamberPlan(4321, 3))
-  assert.notDeepEqual(chamberPlan(42, 0), chamberPlan(43, 0))
-  const variants = new Set()
-  for (let seed = 1; seed <= 200; seed++) {
-    for (let i = 0; i < designs.length; i++) {
-      const plan = chamberPlan(seed, i)
-      variants.add(plan.order.join() + plan.flip)
-      assert.ok(!simulate(plan).solved, 'seed ' + seed + ' chamber ' + (i + 1) + ' at start')
-      assert.ok(solve(plan).result.solved, 'seed ' + seed + ' chamber ' + (i + 1))
-    }
-  }
-  assert.equal(variants.size, 12)
-})
-
-// Navigate like a player: teleport to cameras seen from the current one,
-// select each part through its marker and apply the authored moves.
-function playChamber(seed, index, width, height) {
-  globalThis.innerWidth = width
-  globalThis.innerHeight = height
-  const level = generateChamber(seed, index, models)
-  let exits = 0
-  const room = attachRoom(level, 4, models, makePalette(), {
-    portrait: width < height,
-    selection() {},
-    transit() {},
-    calm: () => true,
-    update() {},
-    next() {
-      exits++
-    },
-  })
-  room.camera.aspect = width / height
-  room.tick(0.01)
-  const where = 'seed ' + seed + ', chamber ' + (index + 1) + ', ' + width + '×' + height
-  assert.equal(room.result.unlocked, false, where)
-  const go = (anchor) => {
-    room.teleport(anchor)
-    room.tick(0.01)
-  }
-  // Every camera can be reached by sight from the entrance.
-  const seen = new Set([room.spawn])
-  const queue = [room.spawn]
-  const sees = new Map()
-  while (queue.length) {
-    const from = queue.shift()
-    go(from)
-    for (const to of room.anchors) {
-      if (to === from) continue
-      const p = lookAt(room, to)
-      if (!p || room.pick(p.x, p.y) !== to) continue
-      if (!seen.has(to)) {
-        seen.add(to)
-        queue.push(to)
-      }
-    }
-    sees.set(
-      from,
-      room.targets.filter((a) => a !== from && lookAt(room, a)),
-    )
-  }
-  assert.equal(seen.size, room.anchors.length, where + ': unreachable camera')
-  for (const control of room.controls)
-    assert.ok(
-      [...sees.values()].some((list) => list.includes(control)),
-      where + ': ' + control.key + ' is never visible',
-    )
-  for (const [key, value] of level.plan.solution) {
-    const actor = room.controls.find((a) => a.key === key)
-    const from = [...sees].find(([, list]) => list.includes(actor))[0]
-    go(from)
-    assert.ok(lookAt(room, actor), where + ': ' + key)
-    room.clicked(actor)
-    assert.equal(room.selected, actor, where + ': select ' + key)
-    if (typeof value === 'number') {
-      const now = -(actor.rotor.rotation.y * 180) / Math.PI
-      room.change(0, 0, value - now)
-    } else {
-      for (let i = 0; i < 6 && actor.stop !== value.stop; i++) {
-        const before = actor.stop
-        room.change(1, 0, 0)
-        if (
-          Math.abs(actor.stop - value.stop) > Math.abs(before - value.stop) ||
-          actor.stop === before
-        ) {
-          room.change(-1, 0, 0)
-          if (actor.stop === before) room.change(-1, 0, 0)
-        }
-      }
-      assert.equal(actor.stop, value.stop, where + ': rail ' + key)
-    }
-    room.select(null)
-  }
-  assert.equal(room.result.unlocked, true, where + ': solved')
-  room.tick(2)
-  assert.equal(room.exit.opening, 1)
-  const door = [...sees.keys()].find((a) => {
-    go(a)
-    const p = lookAt(room, room.exit)
-    return p && room.pick(p.x, p.y) === room.exit
-  })
-  assert.ok(door, where + ': exit door is never visible')
-  room.clicked(room.exit)
-  room.tick(2)
-  assert.equal(exits, 1, where)
-  return room
+const aligned = {
+  fork: { angle: 45 },
+  bridge: { stop: 1, angle: 45 },
+  corner: { angle: 45 },
+  return: { angle: 45 },
+  crane: { stop: 1, angle: -45 },
+  diagonal: { angle: 67.5 },
 }
 
-test('Every chamber is solved by following visible cameras, in landscape and portrait', (t) => {
-  t.after(() => {
-    delete globalThis.innerWidth
-    delete globalThis.innerHeight
-  })
-  const seeds = [1, 2, 3, 7, 42, 123456, 999999]
-  if (process.env.CHECK_CHAMBERS)
-    for (let i = 1; i <= 300; i++) seeds.push(((i * 7919) % 999999) + 1)
-  for (const seed of seeds)
-    for (let index = 0; index < designs.length; index++) {
-      playChamber(seed, index, 1280, 720)
-      playChamber(seed, index, 390, 844)
-    }
+test('Room 4 has one fixed route, a remembered switch and separate beam paths', () => {
+  const plan = levelFour()
+  assert.deepEqual(plan, levelFour())
+  assert.equal(simulate(plan).paths.length, 1)
+  assert.ok(!simulate(plan, aligned).solved)
+  const memory = simulate(plan, { fork: { angle: -45 } }).latched
+  const solution = simulate(plan, aligned, memory)
+  assert.ok(solution.solved)
+  assert.deepEqual(
+    solution.paths.map((p) => p.color),
+    [R, G | B, W],
+  )
+  const [red, cyan, white] = solution.paths
+  assert.ok(red.points.every(([, z]) => z < -0.5))
+  assert.ok(cyan.points.every(([, z]) => z > 0.5))
+  assert.ok(white.points.every(([, z]) => Math.abs(z) < 0.001))
+  for (const id of Object.keys(aligned)) {
+    assert.ok(!simulate(plan, { ...aligned, [id]: {} }, memory).solved, id)
+  }
+  assert.ok(!simulate(plan).latched.size)
 })
 
-test('Shutters sink after the latch and saturation turns a transformer off in the room', (t) => {
+test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t) => {
   t.after(() => {
     delete globalThis.innerWidth
     delete globalThis.innerHeight
   })
-  const room = playChamber(
-    5,
-    designs.findIndex((d) => d.key === 'memory'),
-    1280,
-    720,
-  )
-  const shutter = room.actors.find((a) => a.type === 'shutter')
-  assert.equal(shutter.opening, 1)
-  assert.ok(shutter.root.position.y < -1)
-  const level = generateChamber(5, 1, models)
-  globalThis.innerWidth = 1280
-  globalThis.innerHeight = 720
-  const second = attachRoom(level, 4, models, makePalette(), {
-    selection() {},
-    transit() {},
-    calm: () => true,
-    update() {},
-    next() {},
-  })
-  second.tick(0.01)
-  const fusion = level.plan.items.find((i) => i.id === 'f2')
-  for (const id of ['m1', 'm2']) {
-    const a = second.controls.find((c) => c.key === id)
-    second.select(a)
-    second.change(
-      0,
-      0,
-      level.plan.items.find((i) => i.id === id).solve - -(a.rotor.rotation.y * 180) / Math.PI,
-    )
+  for (const [w, h] of [
+    [1280, 720],
+    [390, 844],
+  ]) {
+    globalThis.innerWidth = w
+    globalThis.innerHeight = h
+    let exits = 0
+    const r = attachRoom(buildLevelFour(models), 4, models, makePalette(), {
+      portrait: w < h,
+      selection() {},
+      transit() {},
+      calm: () => true,
+      update() {},
+      next() {
+        exits++
+      },
+    })
+    r.camera.aspect = w / h
+    r.tick(0.01)
+    const visit = (a) => {
+      const p = lookAt(r, a)
+      const msg = r.active.id + ' → ' + a.type + ' ' + a.id
+      assert.ok(p && r.pick(p.x, p.y) === a, msg)
+      r.clicked(a)
+      r.tick(1.5)
+      assert.ok((a.rotatable ? r.selected : r.active) === a, msg)
+    }
+    const cam = (i) => visit(r.anchors[i])
+    function turn(id, angle = aligned[id].angle) {
+      const a = r.controls.find((a) => a.key === id)
+      if (r.selected !== a) visit(a)
+      if (a.slide && a.stop !== 1) {
+        const right = vec().crossVectors(r.camera.getWorldDirection(vec()), vec(0, 1, 0))
+        const sign = Math.abs(a.axis.dot(right)) > 0.2 ? Math.sign(a.axis.dot(right)) : 1
+        r.change((1 - a.stop) * sign, 0, 0)
+        assert.equal(a.stop, 1)
+      }
+      r.change(0, 0, angle + (a.rotor.rotation.y * 180) / Math.PI)
+      assert.ok(r.result.lit.has(a), id)
+    }
+    assert.ok(r.project(r.anchors[1]))
+    cam(1)
+    assert.ok(r.project(r.anchors[2]))
+    cam(2)
+    assert.equal(lookAt(r, r.anchors[13]), null)
+    cam(5)
+    assert.equal(lookAt(r, r.anchors[6]), null)
+    r.clicked(r.anchors[6])
+    assert.equal(r.active.id, 5)
+    cam(3)
+    cam(4)
+    turn('fork', -45)
+    assert.ok(r.result.latched.has('gate'))
+    turn('fork')
+    cam(3)
+    cam(5)
+    turn('bridge')
+    cam(6)
+    cam(7)
+    turn('corner')
+    assert.ok(!r.result.unlocked)
+    cam(8)
+    cam(9)
+    cam(10)
+    cam(11)
+    turn('return')
+    cam(10)
+    turn('crane')
+    cam(12)
+    turn('diagonal')
+    assert.ok(r.result.unlocked)
+    r.change(0, 0, 20)
+    assert.ok(!r.result.unlocked)
+    assert.ok(r.result.latched.has('gate'))
+    r.change(0, 0, -20)
+    r.teleport(r.exit)
+    assert.ok(!r.travelling)
+    for (const i of [8, 13, 2, 1]) cam(i)
+    visit(r.exit)
+    assert.equal(exits, 1)
   }
-  assert.equal(second.result.sim.hits.get(fusion).count, 3)
-  assert.equal(second.result.sim.outputs.get(fusion), 0)
-  assert.equal(second.result.unlocked, false)
 })

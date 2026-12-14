@@ -44,34 +44,20 @@ Or from the command line:
 
 The keyboard bindings are physical-key based: the **A/Q** rotation and **ZQSD** movement keys line up naturally on both AZERTY and QWERTY keyboards.
 
-## Level 4 · Seven test chambers
+## Level 4 · The return gallery
 
-Leave level 3 or choose **4** in the level menu. Level 4 is a sequence of seven chambers, each built around one idea. The idea is shown on entry, the goal stays under the chamber number, and the status bar shows the colours to deliver. Once every receiver is lit, the far door opens onto the next chamber.
+[Play level 4](https://mathispct.github.io/Virtual-Reflection/?niveau=4) or enter it from level 3. The locked exit and the dark receiver beside it are the first things you see. Find the suspended cameras in the environment and follow the red light across the catwalks. Two of the six mirrors slide one notch at a time with the arrow keys. Use **A/Q** and **E** to rotate, and hold **Shift** for fine adjustments.
 
-The same rules apply everywhere:
+<details>
+<summary>How the circuit works</summary>
 
-- **Addition.** A transformer adds up to two beams and sends the sum out of its nozzle. Red and green make yellow, green and blue make cyan, red and blue make magenta, and two complementary colours make white. A third beam saturates it and turns it off.
-- **Subtraction.** A filter only lets through the colours it contains. Yellow and magenta share only red.
-- **Splitting.** A prism sends each primary out of the face of its colour. A half mirror both reflects and transmits a beam.
-- **Exactness.** A receiver only lights with its exact colour. A latch remembers its colour and opens the shutter wired to it.
+Light the red lock. Its cable signals that the gate has opened, so the first mirror can now redirect the same beam down the other passage. Guide red and cyan into the transformer. White light returns through the central duct to the entrance. The partition rises to reveal a shorter route back to the exit.
 
-| Chamber | Idea |
-| --- | --- |
-| 1 · Fusion | Two primaries add up in a transformer. |
-| 2 · Complementary | A transformer accepts two beams. Make white and turn the decoy away. |
-| 3 · Decomposition | A prism splits white light. Send one primary alone and recombine the other two. |
-| 4 · Sharing | Slide a half mirror along its rail so one source feeds two transformers. |
-| 5 · Filters | Set three filter racks. The middle filter serves both beams. |
-| 6 · Memory | Light the latch to open the shutter, then remove a beam to avoid saturation. |
-| 7 · Spectrum | Light three receivers with a single white source. |
+</details>
 
-The arrow keys step rail mirrors and filter racks. Mirrors and some emitters rotate with **A/Q** and **E** or right drag.
+Unity and Three.js share [the floor plan, camera poses and mirror positions](Assets/Resources/Level4.json). Each cell spans six metres. A dot marks a standard bay, a dash a bridge, an H a double-height bay and a space a solid area. The layout and starting angles are fixed. Restarting resets the gate and all six mirrors.
 
-A seed permutes the primaries, mirrors the chamber and changes the starting angles, which gives twelve variants of each chamber with the same solution. Use **Pause → Graine** to enter a seed from 1 to 999999, return to a chamber already reached or copy a link. A URL ending in `?seed=42&salle=3` opens the third chamber of seed 42.
-
-[chambers.js](web/src/chambers.js) describes the chambers, simulates the light and solves each layout. [chamber-room.js](web/src/chamber-room.js) builds the rooms from the parts in [chamber-parts.js](web/src/chamber-parts.js), and [chamber-optics.js](web/src/chamber-optics.js) connects reflections to indicators, shutters and doors. In `web/`, run `npm test` for the regular suite or `CHECK_CHAMBERS=1 npm test` to play 300 additional seeds by following the cameras in landscape and portrait.
-
-The Unity project has not been updated yet: its level 4 is still the previous optical workshop ([Assets/Scripts/Complex](Assets/Scripts/Complex)).
+In Unity, **Tools → Virtual Reflection → Check level 4** verifies the optical circuit. In `web/`, `npm test` also follows visible cameras in landscape and portrait and checks the shortcut back to the exit.
 
 ## Digital transit (teleportation)
 

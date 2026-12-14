@@ -59,7 +59,13 @@ export function emitter(item, p, color) {
   return actor(
     'emitter',
     p,
-    [...parts, ...fixed([cylinder(at(p, 0, -1.33, 0), 0.9, 0.9, 'Copper')])],
+    [
+      ...parts,
+      ...fixed([
+        cylinder(at(p, 0, -1.29, 0), 0.48, 1, 'Copper'),
+        cylinder(at(p, 0, -1.7, 0), 1.53, 0.2, 'High_tech'),
+      ]),
+    ],
     {
       angle: item.angle,
       rotatable: !!item.turn,
@@ -72,19 +78,23 @@ export function emitter(item, p, color) {
 // Mirrors and splitters share the frame. A splitter has a glass leaf.
 export function panel(item, p, track) {
   const glass = item.kind === 'splitter'
-  const parts = glass ? [box(p, 2.04, 1.5, 0.05, 'Glass')] : [box(p, 2.1, 1.58, 0.075, 'Wall')]
+  const parts = glass ? [box(p, 2.04, 1.5, 0.05, 'Glass')] : [box(p, 2.1, 1.58, 0.18, 'Wall')]
   for (const s of [-1, 1]) {
     parts.push(
-      box(at(p, 0, s * 0.83, 0), 2.22, 0.105, 0.17, glass ? 'Copper' : 'EmissivePart'),
-      box(at(p, s * 1.08, 0, 0), 0.09, 1.72, 0.17, 'Copper'),
+      box(at(p, 0, s * 0.83, 0), 2.14, 0.067, 0.21, 'High_tech'),
+      box(at(p, s * 1.08, 0, 0), 0.055, 1.72, 0.21, 'Copper'),
     )
   }
-  if (glass) parts.push(box(at(p, 0, 0.9, 0), 0.5, 0.05, 0.19, 'EmissivePart'))
+  parts.push(
+    cylinder(at(p, 0, 0.89, 0), 0.48, 0.085, 'High_tech'),
+    sphere(at(p, 0, 1, 0), 0.39, 'EmissivePart'),
+  )
   parts.push(cylinder(at(p, 0, -1.06, 0), 0.32, 0.56, 'Copper'))
   const base = track
     ? fixed([
         cylinder(at(p, 0, -1.37, 0), 1.85, 0.22, 'High_tech'),
         cylinder(at(p, 0, -1.22, 0), 1.69, 0.06, 'Glowing'),
+        cylinder(at(p, 0, -1.18, 0), 1.61, 0.06, 'High_tech'),
       ])
     : []
   return actor(item.kind, p, [...parts, ...base], {

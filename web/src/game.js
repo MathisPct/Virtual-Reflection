@@ -58,7 +58,7 @@ export function attachRoom(level, number, models, palette, options) {
     exit = actors.find((a) => a.type === 'exit')
   const controls = actors.filter((a) => a.rotatable || a.movable)
   const blocks = blockers(level, models)
-  for (const gate of physics.gates || []) {
+  for (const gate of physics.shutters || []) {
     blocks.push({
       gate,
       inverse: new T.Matrix4(),
@@ -140,8 +140,9 @@ export function attachRoom(level, number, models, palette, options) {
     if (a) a.focus.visible = true
     options.selection(a, previous)
   }
+  const exitReady = () => room.result.unlocked && (!level.plan || camera.position.x < 18)
   function teleport(a, remember = true) {
-    if (flight || a === current || !a || (a === exit && !room.result.unlocked)) return
+    if (flight || a === current || !a || (a === exit && !exitReady())) return
     if (remember) history.push(current)
     select(null)
     const start = camera.position.clone(),
@@ -172,13 +173,13 @@ export function attachRoom(level, number, models, palette, options) {
   function clicked(a) {
     if (flight) return
     // A marker may still be in the DOM for a frame after turning away.
-    if (level.plan && anchors.includes(a) && !project(a)) return
+    if (level.plan && a && !project(a)) return
     if (anchors.includes(a) || a === exit) teleport(a)
     else select(a === selected ? null : a)
   }
   const screenPosition = vec()
   function project(a) {
-    if (flight || a === current) return null
+    if (flight || a === current || (level.plan && a === exit && !exitReady())) return null
     const p = screenPosition.copy(a.center).project(camera)
     if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 0.98 || Math.abs(p.y) > 0.96) return null
     if (lineBlocked(blocks, camera.position, a.center, true)) return null
@@ -193,7 +194,7 @@ export function attachRoom(level, number, models, palette, options) {
     let target = null,
       nearest = Infinity
     for (const a of targets) {
-      if (a === current || (a === exit && !room.result.unlocked)) continue
+      if (a === current || (a === exit && !exitReady())) continue
       const hit = raycaster.ray.intersectBox(a.bounds, point)
       if (!hit) continue
       const distance = point.distanceTo(camera.position)

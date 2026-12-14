@@ -5,8 +5,8 @@ import { attachRoom } from './game.js'
 import { screen } from './post.js'
 import { loadMenu, makeMenu } from './menu.js'
 import { makeEnding } from './ending.js'
-import { generateChamber } from './chamber-room.js'
-import { hues, spectrum, validSeed, designs } from './chambers.js'
+import { buildLevelFour } from './chamber-room.js'
+import { hues, spectrum } from './chambers.js'
 import { Sound } from './audio.js'
 
 const $ = (id) => document.getElementById(id)
@@ -15,7 +15,6 @@ const canvas = $('view'),
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
 const pad = (n) => String(n).padStart(2, '0')
 const complexNumber = 4
-const randomSeed = () => 1 + Math.floor(Math.random() * 999999)
 const names = {
   receiver: 'Récepteur',
   prism: 'Prisme',
@@ -42,10 +41,6 @@ let renderer,
   mode,
   level = 1,
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-// Level 4 progress: the seed, the current chamber and the furthest reached.
-let seed = 0,
-  chamber = 0,
-  reached = 0
 let previousMode,
   previousMenu,
   hintEnd = 0,
@@ -67,10 +62,7 @@ try {
   solved = Number(localStorage.getItem('vr.solved')) || 0
   sound.enabled = localStorage.getItem('vr.sound') !== 'false'
   if (localStorage.getItem('vr.calm') !== null) calm = localStorage.getItem('vr.calm') === 'true'
-  const [s, c, r] = (localStorage.getItem('vr.chamber') || '').split(':').map(Number)
-  if (validSeed(s) && designs[c] && designs[r]) [seed, chamber, reached] = [s, c, Math.max(c, r)]
 } catch {}
-const remember = () => save('chamber', seed + ':' + chamber + ':' + reached)
 
 function setMode(m) {
   keys.clear()
@@ -164,58 +156,11 @@ function help() {
     (touch
       ? ''
       : '<p><b>Clavier</b> — ZQSD / WASD ou flèches pour déplacer, A / Q et E ou glisser avec le clic droit pour tourner. Maj ralentit. Échap ou L ouvre la pause.</p>') +
-    '<p><b>Salle 4</b> — Sept chambres, une idée par chambre. Le bandeau de couleur au-dessus d’un récepteur indique la couleur attendue. Sa sphère montre ce qu’il reçoit.</p>' +
-    '<p><b>Couleurs</b> — La lumière s’additionne : rouge + vert = jaune, vert + bleu = cyan, rouge + bleu = magenta, et deux couleurs complémentaires donnent du blanc. Un filtre ne garde que les couleurs qu’il contient.</p>' +
-    '<p><b>Transformateur</b> — Il additionne au plus deux faisceaux et les renvoie par sa buse. Ses deux voyants comptent les entrées. Au troisième faisceau, il sature et s’éteint.</p>' +
-    '<p><b>Rails et filtres</b> — Les flèches déplacent les miroirs sur rail et les chariots de filtres d’un cran. Un verrou garde la lumière en mémoire et ouvre la vanne reliée par son câble.</p>' +
+    '<p><b>Salle 4</b> — Le verrou rouge mémorise le premier passage du laser. Suis son câble pour trouver la grille. Les flèches déplacent les miroirs sur rail, un cran à la fois.</p>' +
+    '<p>La lumière rouge et la lumière cyan donnent du blanc. Les deux voyants du transformateur indiquent combien de rayons lui parviennent. Ramène la lumière blanche au récepteur de l’entrée.</p>' +
     '<p>Quand tous les témoins brillent, rejoins la <b>sortie</b>.</p>'
   previousMenu = back
   action('Retour', back)
-}
-function seedControls() {
-  setMode('help')
-  previousMenu = pause
-  $('menu').innerHTML =
-    '<h2>Salle 04</h2><p>La graine change les couleurs, l’orientation des chambres et les angles de départ. Saisis un nombre de 1 à 999999.</p>'
-  const box = document.createElement('form')
-  box.id = 'seedForm'
-  box.innerHTML =
-    '<label for="seed">Graine</label><input id="seed" inputmode="numeric" required pattern="[1-9][0-9]{0,5}" maxlength="6" title="Nombre de 1 à 999999"><button>Lancer</button>'
-  $('menu').append(box)
-  const field = $('seed')
-  field.value = seed
-  box.onsubmit = (e) => {
-    e.preventDefault()
-    if (validSeed(field.value)) play(complexNumber, Number(field.value), 0)
-  }
-  const rooms = document.createElement('div')
-  rooms.className = 'levels chambers'
-  designs.forEach((d, i) => {
-    const b = document.createElement('button')
-    b.textContent = i + 1
-    b.title = d.title
-    b.setAttribute('aria-label', 'Chambre ' + (i + 1) + ' · ' + d.title)
-    b.disabled = i > reached
-    b.classList.toggle('solved', i < reached)
-    b.classList.toggle('current', i === chamber)
-    b.onclick = () => play(complexNumber, seed, i)
-    rooms.append(b)
-  })
-  $('menu').append(rooms)
-  action('Nouvelle graine', () => play(complexNumber, randomSeed(), 0))
-  const copy = action('Copier le lien', async () => {
-    const link = new URL(location.href)
-    link.search = ''
-    link.searchParams.set('seed', seed)
-    link.searchParams.set('salle', chamber + 1)
-    try {
-      await navigator.clipboard.writeText(link.href)
-      copy.textContent = 'Lien copié'
-    } catch {
-      copy.textContent = 'Graine ' + seed + ' · chambre ' + (chamber + 1)
-    }
-  })
-  action('Retour', pause)
 }
 function pause() {
   if (mode === 'game' || mode === 'end') previousMode = mode
@@ -233,9 +178,7 @@ function pause() {
         resume()
         room.teleport(room.spawn)
       })
-    if (room.level.plan)
-      action('Graine ' + seed + ' · chambre ' + (chamber + 1) + '/' + designs.length, seedControls)
-    action('Recommencer', () => play(level, seed, chamber))
+    action('Recommencer', () => play(level))
     action('Comment jouer', help)
   }
   const option = action('Effets réduits · ' + (calm ? 'oui' : 'non'), () => {
@@ -261,34 +204,31 @@ function update(result, previous) {
     result.unlocked,
   )
   lights.forEach((el, i) => el.classList.toggle('lit', result.lit.has(room.physics.required[i])))
-  $('leave').hidden = !result.unlocked
-  const plan = room.level.plan
-  if (plan && previous) {
-    const fusions = plan.items.filter((i) => i.kind === 'fusion')
-    const full = (r, f) => (r.sim.hits.get(f)?.count ?? 0) > 2
-    if (fusions.some((f) => full(result, f) && !full(previous, f)))
-      hint('Transformateur saturé · Il n’accepte que deux faisceaux.', 4)
-    for (const a of room.physics.required) {
-      if (!result.satisfied.has(a) || previous.satisfied.has(a) || result.unlocked) continue
-      hint(
-        a.item.latch && !previous.latched.has(a.item.latch)
-          ? 'Verrou mémorisé · La vanne reliée s’ouvre.'
-          : 'Récepteur ' + hues[a.item.color] + ' alimenté',
-        3,
-      )
-    }
-    for (const a of room.physics.required)
-      if (!result.satisfied.has(a) && previous.satisfied.has(a) && !result.unlocked)
-        hint('Récepteur ' + hues[a.item.color] + ' éteint', 2)
+  $('leave').hidden = !result.unlocked || !!room.level.plan
+  if (room.level.plan) {
+    const locked = !result.latched.has('gate')
+    const join = room.level.plan.items.find((i) => i.kind === 'fusion')
+    const channel = result.sim.outputs.get(join)
+    $('signal').textContent = result.unlocked
+      ? 'Suis le rayon blanc vers l’entrée.'
+      : locked
+        ? 'Éclaire le verrou rouge.'
+        : !channel
+          ? 'Réunis les deux rayons dans le transformateur.'
+          : channel === 1
+            ? 'Amène le rayon cyan au transformateur.'
+            : channel === 6
+              ? 'Amène le rayon rouge au transformateur.'
+              : 'Vérifie les miroirs restés éteints.'
+    if (previous && !locked && !previous.latched.has('gate'))
+      hint('Grille ouverte · Le verrou garde la lumière en mémoire.', 5)
   }
   if (result.unlocked && !previous?.unlocked) {
-    if (!plan || chamber === designs.length - 1) {
-      solved |= 1 << (level - 1)
-      save('solved', solved)
-    }
+    solved |= 1 << (level - 1)
+    save('solved', solved)
     hint(
-      plan && chamber < designs.length - 1
-        ? 'Porte ouverte · Passe à la chambre suivante'
+      room.level.plan
+        ? 'Conduit ouvert · Cherche la caméra de l’entrée.'
         : 'Porte ouverte · Rejoins la sortie',
     )
   }
@@ -329,7 +269,6 @@ function selection(a, previous) {
 }
 function next() {
   if (level < complexNumber) play(level + 1)
-  else if (chamber < designs.length - 1) play(complexNumber, seed, chamber + 1)
   else {
     closeRoom()
     sound.enter('end')
@@ -358,40 +297,25 @@ const callbacks = {
     dirty = true
   },
 }
-function play(number, chosenSeed, index) {
+function play(number) {
   closeRoom()
   level = number
   sound.enter('game')
   setMode('game')
-  let data
-  if (number === complexNumber) {
-    if (chosenSeed !== undefined && chosenSeed !== seed) reached = chamber = 0
-    seed = chosenSeed ?? (seed || randomSeed())
-    chamber = index ?? chamber
-    reached = Math.max(reached, chamber)
-    remember()
-    data = generateChamber(seed, chamber, models)
-  } else data = levels[level - 1]
+  const data = number === complexNumber ? buildLevelFour(models) : levels[level - 1]
   room = attachRoom(data, level, models, palette, {
     ...callbacks,
     portrait: innerWidth < innerHeight,
   })
-  $('levelLabel').textContent = 'Salle ' + pad(level) + (data.plan ? ' · ' + seed : '')
-  $('circuit').hidden = $('signal').hidden = !data.plan
-  if (data.plan) {
-    const { plan } = data
-    $('circuit').textContent = plan.index + 1 + '/' + plan.count + ' · ' + plan.title
-    $('signal').textContent = plan.goal
-    const goal = plan.items.find((i) => i.kind === 'receiver' && !i.latch) ?? plan.items[0]
-    $('circuit').style.borderColor = '#' + spectrum[goal.color].toString(16).padStart(6, '0')
-  }
+  $('levelLabel').textContent = 'Salle ' + pad(level)
+  $('signal').hidden = !data.plan
   $('panel').hidden = true
   $('sensors').replaceChildren()
   lights = room.physics.required.map((a) => {
     const i = document.createElement('i')
-    i.title = data.plan ? (a.item.latch ? 'Verrou ' : 'Récepteur ') + hues[a.item.color] : label(a)
+    i.title = a.item?.latch ? 'Verrou rouge' : label(a)
     if (a.type === 'receiver') i.className = 'receiver'
-    if (data.plan) {
+    if (data.plan && a.type === 'receiver') {
       i.className = 'goal' + (a.item.latch ? ' latch' : '')
       i.style.setProperty('--c', '#' + spectrum[a.item.color].toString(16).padStart(6, '0'))
     }
@@ -426,7 +350,7 @@ function play(number, chosenSeed, index) {
   resize()
   hint(
     data.plan
-      ? data.plan.idea
+      ? 'Repère les caméras pour remonter jusqu’à la source.'
       : [
           'Sélectionne une caméra pour te téléporter',
           'Change de caméra pour rejoindre les miroirs',
@@ -436,8 +360,13 @@ function play(number, chosenSeed, index) {
   )
 }
 function updateMarkers() {
+  if (room.level.plan)
+    $('leave').hidden = !room.result.unlocked || room.travelling || room.camera.position.x >= 18
   for (const { a, b } of markers) {
-    const p = a === room.selected ? null : room.project(a)
+    const p =
+      a === room.selected || (room.level.plan && a === room.exit && !room.result.unlocked)
+        ? null
+        : room.project(a)
     b.hidden = !p
     if (!p) continue
     b.disabled = a === room.exit && !room.result.unlocked
@@ -665,9 +594,7 @@ async function start() {
   fx = screen(renderer, palette.shared, touch)
   bind()
   const query = new URLSearchParams(location.search)
-  const linked = query.get('seed')
-  const room4 = Number(query.get('salle')) - 1
-  if (validSeed(linked)) play(complexNumber, Number(linked), designs[room4] ? room4 : 0)
+  if (query.get('niveau') === '4' || /^[1-9]\d{0,5}$/.test(query.get('seed'))) play(complexNumber)
   else home()
   lastTime = performance.now()
   frame(lastTime)

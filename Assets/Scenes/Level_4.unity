@@ -266,12 +266,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e18a7e5b4a4e4df6a28aebfd5dd7eee8, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  initialSeed: 0
-  prismPrefab: {fileID: 11400000, guid: c1c3494ccd2b512e9f330acc3a0c1095, type: 3}
   combinerPrefab: {fileID: 11400000, guid: 7da54179f79c5971a6d5e59b7d9ca521, type: 3}
   contactPrefab: {fileID: 11400000, guid: b2805fcd600e5022af85d42dc819b1de, type: 3}
   mirrorPrefab: {fileID: 11400000, guid: cc78f4a730f950018fb275a12339a1a1, type: 3}
-  liftPrefab: {fileID: 11400000, guid: 07bb23a5aa505439865746bc4a8cd304, type: 3}
   trackPrefab: {fileID: 11400000, guid: e6f3dadf28e05bb3b7c7f7fac40e4327, type: 3}
   cameraModel: {fileID: 919132149155446097, guid: 2717b5a4ae618c8458e547b887ab2ed7, type: 3}
   reticlePrefab: {fileID: 4704350611291627127, guid: 64b8a7cedf70fe6498af58b1333ec29b, type: 3}

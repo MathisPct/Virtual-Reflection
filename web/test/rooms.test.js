@@ -556,6 +556,54 @@ test('Room 4 powers cyan on the first red input and only sends white back', () =
   assert.ok(simulate(plan, aligned, cyan.latched).solved)
 })
 
+test('Room 4 keeps animated flights below ceilings and the gate lintel in both directions', () => {
+  const level = buildLevelFour(models)
+  const r = attachRoom(level, 4, models, makePalette(), {
+    selection() {},
+    transit() {},
+    calm: () => false,
+    update() {},
+  })
+  const { tiles, lintel } = level.plan
+  function fly(i, j) {
+    const target = r.anchors[j]
+    r.teleport(target)
+    let frames = 0
+    while (r.travelling && frames++ < 250) {
+      r.tick(1 / 120)
+      const { x, y, z } = r.camera.position
+      const tile = tiles.find((p) => Math.abs(p.x - x) <= 3 && Math.abs(p.z - z) <= 3)
+      assert.ok(tile && y <= tile.top - 0.2 && y > 0, 'Ceiling on ' + i + ' → ' + j)
+      if (Math.abs(x - lintel.x) <= lintel.depth / 2 && Math.abs(z - lintel.z) <= lintel.width / 2)
+        assert.ok(y <= lintel.bottom - 0.1, 'Gate on ' + i + ' → ' + j)
+    }
+    assert.ok(frames > 1 && !r.travelling)
+    assert.ok(r.camera.position.distanceTo(target.destination) < 1e-6)
+  }
+  for (const [i, j] of [
+    [8, 9],
+    [5, 6],
+    [3, 5],
+    [4, 5],
+    [1, 11],
+    [2, 11],
+    [6, 7],
+    [7, 10],
+  ]) {
+    r.teleport(r.anchors[i])
+    r.tick(2)
+    fly(i, j)
+    fly(j, i)
+  }
+  // Returning across a gap in the map must not expose the outside of the building.
+  r.teleport(r.spawn)
+  r.tick(0.01)
+  assert.ok(!r.travelling && r.camera.position.distanceTo(r.spawn.destination) < 1e-6)
+  r.previous()
+  r.tick(0.01)
+  assert.ok(!r.travelling && r.camera.position.distanceTo(r.anchors[7].destination) < 1e-6)
+})
+
 test('Room 4 unfolds by sight, through the shutter and back to the entrance', (t) => {
   t.after(() => {
     delete globalThis.innerWidth

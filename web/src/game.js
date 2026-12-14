@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { buildRoom, position, forward, matrix, up, vec } from './space.js'
 import { createOptics } from './optics.js'
+import { cell } from './chambers.js'
 import { chamberOptics } from './chamber-optics.js'
 import { decorate } from './effects.js'
 
@@ -46,6 +47,29 @@ function lineBlocked(blocks, from, to, sight = false) {
   }
   return false
 }
+
+// Fit one smooth parabola before takeoff. Sampling the horizontal route
+// every 10 cm keeps the arc independent of frame rate, in either direction.
+function galleryRise({ tiles, lintel }, from, to, distance) {
+  let rise = 0.06 * distance
+  const steps = Math.ceil(distance / 0.1)
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps
+    const x = lerp(from.x, to.x, t),
+      z = lerp(from.z, to.z, t)
+    const tile = tiles.find((p) => Math.abs(x - p.x) <= cell / 2 && Math.abs(z - p.z) <= cell / 2)
+    // A long return via the pause menu can cross empty space outside the map.
+    if (!tile) return null
+    const underGate =
+      Math.abs(x - lintel.x) <= lintel.depth / 2 + 0.2 && Math.abs(z - lintel.z) <= lintel.width / 2
+    // Leave room for the projecting cornice at a change of ceiling height.
+    const limit = underGate ? lintel.bottom - 0.2 : tile.top - 0.5
+    // y(t) = straight line + 4t(1-t) * rise. A low opening can require a dip.
+    rise = Math.min(rise, (limit - lerp(from.y, to.y, t)) / (4 * t * (1 - t)))
+  }
+  return rise
+}
+
 export function attachRoom(level, number, models, palette, options) {
   const room = buildRoom(level, models, palette)
   const { scene, camera, actors, shared } = room
@@ -168,7 +192,10 @@ export function attachRoom(level, number, models, palette, options) {
       turn,
       duration: clamp(Math.max(distance / 14, turnTime), 0.7, 1.6),
       t: 0,
-      height: 0.12 * distance,
+      rise:
+        level.plan && a !== exit
+          ? galleryRise(level.plan, start, a.destination, distance)
+          : 0.06 * distance,
     }
     shared.departure.value.copy(start)
     if (level.plan) {
@@ -281,10 +308,11 @@ export function attachRoom(level, number, models, palette, options) {
     room.tickDoor(dt)
     if (flight) {
       const f = flight
-      f.t = options.calm() ? f.duration : Math.min(f.duration, f.t + dt)
-      const t = options.calm() ? 1 : smootherstep(f.t / f.duration, 0, 1)
+      const instant = options.calm() || f.rise === null
+      f.t = instant ? f.duration : Math.min(f.duration, f.t + dt)
+      const t = instant ? 1 : smootherstep(f.t / f.duration, 0, 1)
       camera.position.copy(f.start).lerp(current.destination, t)
-      camera.position.y += 2 * f.height * t * (1 - t)
+      if (!instant) camera.position.y += 4 * f.rise * t * (1 - t)
       camera.rotation.set(lerp(f.pitch, current.facing.x, t), f.yaw + f.turn * t, 0)
       shared.transit.value = Math.sin((Math.PI * f.t) / f.duration)
       if (f.t === f.duration) {
@@ -294,7 +322,7 @@ export function attachRoom(level, number, models, palette, options) {
         yaw = current.facing.y
         pitch = current.facing.x
         idle = 0
-        dip = options.calm() ? 0 : 0.045
+        dip = instant ? 0 : 0.045
         if (current === exit) options.next()
       }
     } else {

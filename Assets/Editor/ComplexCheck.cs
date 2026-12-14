@@ -9,6 +9,11 @@ public static class ComplexCheck
     public static void Run()
     {
         var plan = JsonUtility.FromJson<ComplexPlan>(Resources.Load<TextAsset>("Level4").text);
+        foreach (var (a,b) in new[] { (8,9), (5,6), (3,5), (4,5), (1,11), (2,11), (6,7), (7,10) })
+        {
+            CheckFlight(plan,a,b);
+            CheckFlight(plan,b,a);
+        }
         var puzzle = new ComplexCircuit(plan);
         if (puzzle.Solved || puzzle.Latched || puzzle.Paths.Count != 1) throw new Exception("Initial state");
         float[] final = {45,45,45,45,-45,67.5f};
@@ -41,5 +46,24 @@ public static class ComplexCheck
             puzzle.Angles[i] = final[i];
         }
         Debug.Log("Level 4 passed.");
+    }
+
+    private static void CheckFlight(ComplexPlan plan, int a, int b)
+    {
+        var from = plan.cameras[a];
+        var to = plan.cameras[b];
+        float rise = plan.FlightRise(from,to) ?? throw new Exception($"Missing flight {a} to {b}");
+        var lintel = plan.lintel;
+        for (int i = 0; i <= 200; i++)
+        {
+            float t = i/200f;
+            float x = from.x+(to.x-from.x)*t, z = from.z+(to.z-from.z)*t;
+            float y = from.y+(to.y-from.y)*t+4*rise*t*(1-t);
+            if (Math.Abs(x-lintel.x) <= lintel.depth/2 && Math.Abs(z-lintel.z) <= lintel.width/2 && y > lintel.bottom-.1f)
+                throw new Exception($"Lintel on flight {a} to {b}");
+            foreach (var tile in plan.Tiles())
+                if (Math.Abs(x-tile.center.X) <= 3 && Math.Abs(z-tile.center.Y) <= 3 && y > tile.top-.2f)
+                    throw new Exception($"Ceiling on flight {a} to {b}");
+        }
     }
 }

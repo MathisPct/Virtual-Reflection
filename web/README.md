@@ -61,7 +61,7 @@ Dès que le rouge atteint le transformateur, la source cyan s’allume et ses tr
 
 </details>
 
-Le [plan partagé avec Unity](../Assets/Resources/Level4.json) fixe les volumes, les points de vue et les miroirs. Les [éléments de décor](src/facility.js) reprennent les maillages des salles d’origine. [chambers.js](src/chambers.js) calcule les réflexions et [chamber-optics.js](src/chamber-optics.js) relie le circuit aux objets de la scène. Les tests parcourent le niveau en visant les caméras visibles, en paysage et en portrait.
+Le [plan partagé avec Unity](../Assets/Resources/Level4.json) fixe les volumes, les points de vue et les miroirs. Les [éléments de décor](src/facility.js) reprennent les maillages des salles d’origine. [chambers.js](src/chambers.js) calcule les réflexions et [chamber-optics.js](src/chamber-optics.js) relie le circuit aux objets de la scène. Les tests parcourent le niveau en visant les caméras visibles, en paysage et en portrait. Ils vérifient aussi dans les deux sens que la trajectoire passe sous les plafonds et le linteau de la grille.
 
 ## Ambiance sonore
 

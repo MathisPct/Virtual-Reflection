@@ -88,6 +88,7 @@ export function levelFour() {
     walls,
     boundary,
     partitions,
+    lintel: layout.lintel,
     items,
     cameras: layout.cameras,
     requiresMirrors: true,

@@ -7,6 +7,7 @@
     ".. . HH",
     "   .--H"
   ],
+  "lintel": {"x":24,"z":-6,"depth":0.5,"width":6,"bottom":2.9},
   "partitions": [
     {"x":21,"z":-3,"width":6},
     {"x":27,"z":-3,"width":6},

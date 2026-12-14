@@ -47,7 +47,8 @@ export function buildLevelFour(models) {
       box(vec(18, 2.36, 0), 0.6, 0.09, 4, 'Copper'),
     ],
   })
-  pieces.push(box(vec(24, 3.55, -6), 0.5, 1.3, 6, 'High_tech'))
+  const { x, z, bottom, depth, width } = plan.lintel
+  pieces.push(box(vec(x, (4.2 + bottom) / 2, z), depth, 4.2 - bottom, width, 'High_tech'))
   // The door is visible from the vestibule. Its receiver faces back into
   // the building so its purpose becomes clear from the first camera.
   for (const s of [-1, 1]) {

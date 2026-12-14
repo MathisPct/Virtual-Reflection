@@ -59,7 +59,7 @@ The first red input at the transformer brings the cyan source and its three mirr
 
 Unity and Three.js share [the floor plan, partitions, camera poses and mirror positions](Assets/Resources/Level4.json). Each cell spans six metres. A dot marks a standard bay, a dash a bridge, an H a double-height bay and a space a solid area. The layout and starting angles are fixed. Restarting resets the gate and all six mirrors.
 
-In Unity, **Tools → Virtual Reflection → Check level 4** verifies the optical circuit. In `web/`, `npm test` also follows visible cameras in landscape and portrait and checks the shortcut back to the exit.
+In Unity, **Tools → Virtual Reflection → Check level 4** verifies the optical circuit and camera clearance under low ceilings. In `web/`, `npm test` also follows visible cameras in landscape and portrait and checks the shortcut back to the exit.
 
 ## Digital transit (teleportation)
 
@@ -67,6 +67,8 @@ Teleporting no longer fades to black: the player **flies** to the anchor along a
 
 - every mesh gets the `DigitalTransit` overlay (`Assets/Ressources/Shaders/DigitalTransit.shader`): world-space grid, falling "matrix" glyphs, fresnel rim, real surfaces darkened, revealed by a wave expanding from the departure point;
 - wider field of view, lens distortion, chromatic aberration, red-orange tint.
+
+In level 4, the flight arc follows the available clearance under ceilings and the gate lintel. A pause-menu return across a gap in the building switches views instantly.
 
 Passing through walls is part of the fiction: the player is data travelling through the simulation. The legacy black fade is still available (`Use Transit Flight` off on the TeleportationManager).
 

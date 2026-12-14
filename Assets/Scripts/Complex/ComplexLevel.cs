@@ -24,7 +24,7 @@ namespace VirtualReflection
         private Camera eye;
         private TeleportTransitEffect transit;
         private Vector3 departure;
-        private float travel, duration, initialPitch, initialYaw;
+        private float travel, duration, initialPitch, initialYaw, flightRise;
         private WorkshopPart[] panels;
         private float[] lifts;
         private bool AtExit => views[current].eye.x < 18 && views[current].eye.z > -3;
@@ -152,7 +152,9 @@ namespace VirtualReflection
             Part(new Vector3(18,.63f,0),new Vector3(.55f,1.26f,4),metal).SetParent(window);
             Part(new Vector3(18,3.28f,0),new Vector3(.55f,1.84f,4),metal).SetParent(window);
             Part(new Vector3(18,1.8f,0),new Vector3(.2f,1.1f,4),glass).SetParent(window);
-            Part(new Vector3(24,3.55f,-6),new Vector3(.5f,1.3f,6),metal);
+            var lintel = plan.lintel;
+            Part(new Vector3(lintel.x,(4.2f+lintel.bottom)/2,lintel.z),
+                new Vector3(lintel.depth,4.2f-lintel.bottom,lintel.width),metal);
             Part(new Vector3(0,3.93f,0),new Vector3(.78f,.54f,4),metal);
             Part(new Vector3(-3,-.13f,0),new Vector3(6,.26f,6),metal);
             exit = Part(new Vector3(0,1.86f,0),new Vector3(.24f,3.72f,3.78f),wall);
@@ -319,6 +321,7 @@ namespace VirtualReflection
         {
             if (transit.IsActive || (!instant && current == index)) return;
             if (remember && !instant) history.Push(current);
+            var rise = plan.FlightRise(plan.cameras[current], plan.cameras[index]);
             reticle.SetActive(false);
             departure = eye.transform.position;
             initialPitch = pitch;
@@ -330,9 +333,10 @@ namespace VirtualReflection
             selected = -1;
             yaw = view.rotation.eulerAngles.y;
             pitch = Mathf.DeltaAngle(0, view.rotation.eulerAngles.x);
-            if (instant) eye.transform.SetPositionAndRotation(view.eye, view.rotation);
+            if (instant || !rise.HasValue) eye.transform.SetPositionAndRotation(view.eye, view.rotation);
             else
             {
+                flightRise = rise.Value;
                 duration = Mathf.Clamp(Vector3.Distance(departure, view.eye)/14, .7f, 1.6f);
                 travel = 0;
                 transit.Begin(departure, duration);
@@ -345,7 +349,7 @@ namespace VirtualReflection
             float t = Mathf.SmoothStep(0, 1, travel);
             var target = views[current].eye;
             var p = Vector3.Lerp(departure, target, t);
-            p.y += .24f * Vector3.Distance(departure, target) * t * (1-t);
+            p.y += 4 * flightRise * t * (1-t);
             var rotation = Quaternion.Euler(Mathf.Lerp(initialPitch, pitch, t), Mathf.LerpAngle(initialYaw, yaw, t), 0);
             eye.transform.SetPositionAndRotation(p, rotation);
             transit.Evaluate(travel, Time.deltaTime);
